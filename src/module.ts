@@ -1,6 +1,7 @@
 import { FieldConfigProperty, PanelPlugin } from '@grafana/data';
 import { rendererNames } from 'mariner-js';
 import { BindingsEditor } from './components/BindingsEditor';
+import { LinksEditor } from './components/LinksEditor';
 import { MarinerPanel } from './components/MarinerPanel';
 import { SourceEditor } from './components/SourceEditor';
 import { SAMPLE_SOURCE } from './sampleSource';
@@ -37,6 +38,14 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         name: 'Bindings',
         description: 'The series that feed each object. An empty label value means the id of the object.',
         editor: BindingsEditor,
+        defaultValue: [],
+      })
+      .addCustomEditor({
+        id: 'links',
+        path: 'links',
+        name: 'Data links',
+        description: 'What a click on an object opens. A URL can have dashboard variables in it, such as ${name}.',
+        editor: LinksEditor,
         defaultValue: [],
       })
       .addSelect({

@@ -10,6 +10,7 @@ import {
   toDataFrame,
   type PanelProps,
 } from '@grafana/data';
+import { locationService } from '@grafana/runtime';
 import { type MarinerOptions } from '../types';
 import { MarinerPanel } from './MarinerPanel';
 
@@ -22,6 +23,8 @@ const onOptionsChange = jest.fn();
 let camera: Camera | undefined;
 /** Moves the camera as the user's mouse does. */
 let drag: (camera: Camera) => void;
+/** Clicks an object as the user's mouse does, with Cmd or Ctrl held or not. */
+let click: (id: string, held?: boolean) => void;
 
 /** The text of each metric Mariner was last told to show, by object, and the body colours. */
 let sent: Record<string, Record<string, unknown>>;
@@ -30,9 +33,10 @@ let bodies: Record<string, string | undefined>;
 const NO_QUERY = { state: LoadingState.Done, series: [] };
 
 const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}, data: object = NO_QUERY) => {
-  const options: MarinerOptions = { source, renderer: '', bindings: [], ...more };
+  const options: MarinerOptions = { source, renderer: '', bindings: [], links: [], ...more };
   const fieldConfig = { defaults: {}, overrides: [] };
-  const props = { options, onOptionsChange, width, height: 300, data, fieldConfig };
+  const replaceVariables = (text: string) => text.replace('${env}', 'prod');
+  const props = { options, onOptionsChange, width, height: 300, data, fieldConfig, replaceVariables };
   return <MarinerPanel {...(props as unknown as PanelProps<MarinerOptions>)} />;
 };
 
@@ -53,12 +57,15 @@ beforeEach(() => {
       const setCamera = (next: Camera) => {
         camera = next;
       };
-      const on = (_: 'camera', listener: (camera: Camera) => void) => {
-        drag = (next) => {
-          setCamera(next);
-          listener(next);
-        };
+      const listeners: Record<string, (payload: unknown) => void> = {};
+      const on = (event: string, listener: (payload: unknown) => void) => {
+        listeners[event] = listener;
       };
+      drag = (next) => {
+        setCamera(next);
+        listeners.camera(next);
+      };
+      click = (id, held) => listeners[held ? 'toggle' : 'click']({ kind: 'node', id });
       const setMap = ({ nodes }: MarinerMap) => {
         bodies = Object.fromEntries(nodes.map(({ id, colors }) => [id, colors?.body]));
         sent = Object.fromEntries(
@@ -187,6 +194,7 @@ describe('the camera toolbar', () => {
       source: 'server web',
       renderer: '',
       bindings: [],
+      links: [],
       camera: moved,
     });
 
@@ -303,5 +311,62 @@ describe('live values', () => {
 
     rerender(panel(SOURCE, 400, { bindings }, done()));
     expect(sent).toEqual({ web: { cpu: 'no data' }, db: { cpu: 'no data' } });
+  });
+});
+
+describe('data links', () => {
+  const link = (objectId: string, url: string, newTab = false) => ({ objectId, url, newTab });
+  const links = [
+    link('web', '/d/web?var-env=${env}'),
+    link('db', 'https://example.com/${env}', true),
+    link('bad', 'javascript:alert(1)', true),
+  ];
+  const SOURCE = 'server web\nserver db\nserver bad\nserver plain';
+  const open = jest.spyOn(window, 'open').mockReturnValue(null);
+  const at = () => locationService.getLocation().pathname + locationService.getLocation().search;
+
+  beforeEach(() => {
+    open.mockClear();
+    locationService.push('/d/here');
+  });
+  const drawn = async (more: Partial<MarinerOptions> = { links }) => {
+    const result = render(panel(SOURCE, 400, more));
+    await screen.findByRole('button', { name: 'Save view' });
+    return result;
+  };
+
+  it('opens the link of the clicked object, with its variables filled in', async () => {
+    await drawn();
+    click('web');
+    expect(at()).toBe('/d/web?var-env=prod');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens it in a new tab when the link says so, or when Cmd or Ctrl is held', async () => {
+    await drawn();
+    click('db');
+    expect(open).toHaveBeenLastCalledWith('https://example.com/prod', '_blank', 'noopener,noreferrer');
+    click('web', true);
+    expect(open).toHaveBeenLastCalledWith('http://localhost/d/web?var-env=prod', '_blank', 'noopener,noreferrer');
+    expect(at()).toBe('/d/here');
+  });
+
+  it.each(['plain', 'bad'])('does nothing for %s, which has no link or an unsafe one', async (id) => {
+    await drawn();
+    click(id);
+    click(id, true);
+    expect(open).not.toHaveBeenCalled();
+    expect(at()).toBe('/d/here');
+  });
+
+  it('goes by the links as they are now, without drawing anew', async () => {
+    const { rerender } = await drawn({ links: [] });
+    click('web');
+    expect(at()).toBe('/d/here');
+
+    rerender(panel(SOURCE, 400, { links }));
+    click('web');
+    expect(at()).toBe('/d/web?var-env=prod');
+    expect(renderDiagram).toHaveBeenCalledTimes(1);
   });
 });

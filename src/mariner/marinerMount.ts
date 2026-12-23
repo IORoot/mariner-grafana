@@ -65,10 +65,12 @@ const ignorePageKeys = (host: HTMLElement) => {
 /**
  * `container` needs a size and to be positioned, and nothing else may put children in it.
  * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified` changes.
+ * `onClick` is told the id of each object or link that is clicked, and whether Cmd or Ctrl was held. A drag is no click.
  */
 export const createMarinerMount = (
   container: HTMLElement,
-  onChange: (state: MountState) => void = () => {}
+  onChange: (state: MountState) => void = () => {},
+  onClick: (id: string, held: boolean) => void = () => {}
 ): MarinerMount => {
   let shown: (Drawn & { readonly host: HTMLElement }) | undefined;
   /** Stands for the latest source asked for. Work that finds it changed is late, and throws itself away. */
@@ -146,6 +148,10 @@ export const createMarinerMount = (
       camera = camera ? withHome(camera, home) : atHome(home);
       view.setCamera(currentCamera(camera));
       view.on('camera', (moved) => camera && track(moveTo(camera, moved)));
+      // Mariner highlights what is clicked or boxed in, which means nothing here. This also keeps its panels closed.
+      view.on('select', (refs) => refs.length > 0 && view.setSelection(null));
+      view.on('click', (ref) => ref && onClick(ref.id, false));
+      view.on('toggle', (ref) => ref && onClick(ref.id, true));
       removeShown();
       shown = { host, view, map };
       host.style.visibility = '';

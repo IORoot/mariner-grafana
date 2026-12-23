@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { render, type Camera, type LiveBatch, type MarinerMap, type View } from 'mariner-js';
+import { render, type Camera, type ElementRef, type LiveBatch, type MarinerMap, type View } from 'mariner-js';
 import { createMarinerMount, type MountState } from './marinerMount';
 
 // Drawing needs WebGL, which jsdom does not have. Parsing is Mariner's own.
@@ -21,6 +21,10 @@ interface Drawing {
   camera: () => Camera | undefined;
   /** Moves the camera as the user's mouse does. */
   drag: (camera: Camera) => void;
+  /** Clicks as the user's mouse does, on an object or on the background, with Cmd or Ctrl held or not. */
+  click: (ref: ElementRef | null, held?: boolean) => void;
+  /** What Mariner has highlighted. */
+  selected: () => readonly ElementRef[];
   succeed: () => Promise<void>;
   fail: () => Promise<void>;
 }
@@ -36,18 +40,27 @@ const drawing = async (index: number) => {
   return drawings[index];
 };
 
-const createMount = () => createMarinerMount(container, (state) => states.push(state));
+const onClick = jest.fn();
+const createMount = () => createMarinerMount(container, (state) => states.push(state), onClick);
 
 beforeEach(() => {
   drawings = [];
   states = [];
+  onClick.mockClear();
   container = document.createElement('div');
   document.body.replaceChildren(container);
   jest.mocked(render).mockImplementation(
     (source, element, options) =>
       new Promise((resolve) => {
         let camera: Camera | undefined;
-        let listener = (_: Camera) => {};
+        const listeners: Record<string, (payload: unknown) => void> = {};
+        let selection: readonly ElementRef[] = [];
+        const select = (refs: readonly ElementRef[]) => {
+          if (JSON.stringify(refs) !== JSON.stringify(selection)) {
+            selection = refs;
+            listeners.select?.(refs);
+          }
+        };
         let map: MarinerMap | undefined;
         let redraws = 0;
         const view = {
@@ -60,10 +73,9 @@ beforeEach(() => {
           setCamera: (next: Camera) => {
             camera = next;
           },
-          on: (event: string, listen: (camera: Camera) => void) => {
-            if (event === 'camera') {
-              listener = listen;
-            }
+          setSelection: (ref: ElementRef | null) => select(ref ? [ref] : []),
+          on: (event: string, listener: (payload: unknown) => void) => {
+            listeners[event] = listener;
           },
         };
         const finish = (text: string, result?: View) => {
@@ -90,8 +102,14 @@ beforeEach(() => {
           camera: () => camera,
           drag: (next) => {
             camera = next;
-            listener(next);
+            listeners.camera?.(next);
           },
+          // Mariner selects first, and tells of the click after.
+          click: (ref, held = false) => {
+            select(ref ? [ref] : []);
+            listeners[held ? 'toggle' : 'click']?.(ref);
+          },
+          selected: () => selection,
           succeed: () => finish(`drawn: ${source}`, view as unknown as View),
           fail: () => finish(`cannot draw: ${source}`),
         });
@@ -510,5 +528,50 @@ describe('live values', () => {
     await second.succeed();
     expect(second.labels()).toEqual({ web: { cpu: '96%' } });
     expect(second.colours()).toMatchObject({ web: '#00ff00' });
+  });
+});
+
+describe('clicks', () => {
+  const web: ElementRef = { kind: 'node', id: 'web' };
+  const drawn = async () => {
+    const mount = createMount();
+    mount.setSource('server web\nserver db\nweb --> db [id: wire]');
+    const shown = await drawing(0);
+    await shown.succeed();
+    return { mount, shown };
+  };
+
+  it('tells which object or link was clicked, and whether Cmd or Ctrl was held', async () => {
+    const { shown } = await drawn();
+    shown.click(web);
+    expect(onClick).toHaveBeenLastCalledWith('web', false);
+    shown.click({ kind: 'link', id: 'wire' }, true);
+    expect(onClick).toHaveBeenLastCalledWith('wire', true);
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing of a click on the background', async () => {
+    const { shown } = await drawn();
+    shown.click(null);
+    shown.click(null, true);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('leaves nothing highlighted', async () => {
+    const { shown } = await drawn();
+    shown.click(web);
+    expect(shown.selected()).toEqual([]);
+    shown.click(web, true);
+    expect(shown.selected()).toEqual([]);
+  });
+
+  it('still tells of them on a diagram drawn later', async () => {
+    const { mount } = await drawn();
+    mount.setSource('server web', { renderer: 'sketch' });
+    const next = await drawing(1);
+    await next.succeed();
+    next.click(web);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(next.selected()).toEqual([]);
   });
 });

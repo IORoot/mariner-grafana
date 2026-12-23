@@ -1,12 +1,13 @@
 import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
-import { Button, Combobox, Field, Icon, IconButton, Input, useStyles2 } from '@grafana/ui';
+import { Button, Combobox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
 import { type Aggregation, type Binding } from '../mapping/binding';
 import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
+import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
 
 type Props = StandardEditorProps<Binding[], unknown, MarinerOptions>;
@@ -130,26 +131,6 @@ const BindingRow = ({ number, binding, objects, refIds, warning, onChange, onRem
     </div>
   );
 };
-
-interface TextInputProps {
-  id: string;
-  value: string;
-  placeholder?: string;
-  onCommit: (value: string) => void;
-}
-
-/** Applies its text on Enter or when it is left, because every change to an option draws the panel again. */
-const TextInput = ({ id, value, placeholder, onCommit }: TextInputProps) => (
-  <Input
-    // The value can also change from outside, as when an edit is undone.
-    key={value}
-    id={id}
-    defaultValue={value}
-    placeholder={placeholder}
-    onBlur={({ currentTarget }) => currentTarget.value !== value && onCommit(currentTarget.value)}
-    onKeyDown={({ key, currentTarget }) => key === 'Enter' && currentTarget.blur()}
-  />
-);
 
 const describeWarning = ({ type, binding }: BindingWarning): string => {
   const { objectId, labelName, labelValue, refId } = binding;

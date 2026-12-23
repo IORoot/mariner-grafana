@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { colorManipulator, LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
 import { Alert, useStyles2, useTheme2 } from '@grafana/ui';
+import { openLink } from '../links/objectLink';
 import { toLiveState } from '../mapping/liveState';
 import { mapBindings } from '../mapping/mapBindings';
 import { toSavedCamera } from '../mariner/cameraState';
@@ -19,8 +20,9 @@ export const MarinerPanel = ({
   width,
   height,
   transparent,
+  replaceVariables,
 }: PanelProps<MarinerOptions>) => {
-  const { source, renderer, bindings, camera } = options;
+  const { source, renderer, bindings, links, camera } = options;
   const styles = useStyles2(getStyles);
   const { canvas, primary } = useTheme2().colors.background;
   // Mariner reads only #rrggbb.
@@ -29,9 +31,21 @@ export const MarinerPanel = ({
   const mount = useRef<MarinerMount | null>(null);
   const [{ drawn, error, modified = false }, setState] = useState<MountState>({});
 
+  const openLinkOf = (id: string, held: boolean) => {
+    const link = links.find(({ objectId }) => objectId === id);
+    if (link) {
+      openLink({ ...link, newTab: link.newTab || held }, replaceVariables);
+    }
+  };
+  // The mount outlives the options, so it goes through this to the latest.
+  const onClick = useRef(openLinkOf);
+  useEffect(() => {
+    onClick.current = openLinkOf;
+  });
+
   // Before the effect that draws, so that there is a mount to draw with.
   useEffect(() => {
-    const created = createMarinerMount(diagram.current!, setState);
+    const created = createMarinerMount(diagram.current!, setState, (id, held) => onClick.current(id, held));
     mount.current = created;
     return () => created.dispose();
   }, []);
