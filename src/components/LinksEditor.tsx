@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useId } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
@@ -8,6 +8,7 @@ import { type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
+import { useListUpdate } from './useListUpdate';
 
 type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 
@@ -15,17 +16,7 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
   const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
-
-  // Leaving a text field for a click elsewhere makes two changes, and Grafana can be too late with the value after
-  // the first. Without this the second would undo it.
-  const latest = useRef(links);
-  useEffect(() => {
-    latest.current = links;
-  });
-  const update = (change: (links: ObjectLink[]) => ObjectLink[]) => {
-    latest.current = change(latest.current);
-    onChange(latest.current);
-  };
+  const update = useListUpdate(links, onChange);
 
   return (
     <div className={styles.table}>

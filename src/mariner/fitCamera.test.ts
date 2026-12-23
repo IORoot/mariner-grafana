@@ -35,6 +35,19 @@ describe('fitCamera', () => {
     expect(camera.panY).toBeCloseTo(-3);
   });
 
+  it('leaves room under the diagram for the lines that live values add to a label', () => {
+    const [one, two] = [{ cpu: { value: '1' } }, { cpu: { value: '1' }, memory: { value: '2' } }];
+    // Two lines of 16 px on the fullest label.
+    const camera = fitCamera(mapOf({ ...square, live: two }, { ...square, id: 'other', live: one }), {
+      width: 1000,
+      height: 65.32 + 80 + 32,
+    });
+
+    expect(camera.zoom).toBeCloseTo(1, 3);
+    // Aims 16 px, or 2 units, lower on screen, so that the free space is at the bottom.
+    expect(((camera.panX + camera.panY) / Math.sqrt(6)) * 8).toBeCloseTo(16);
+  });
+
   it('does not blow a small diagram up beyond a readable size', () => {
     expect(fitCamera(mapOf(square), { width: 5000, height: 5000 }).zoom).toBe(3);
   });

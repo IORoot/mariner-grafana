@@ -1,6 +1,15 @@
 import { parse, render, type Camera, type MarinerMap, type RenderOptions, type View } from 'mariner-js';
 import { type LiveState } from '../mapping/liveState';
-import { atHome, currentCamera, isModified, moveTo, withHome, type CameraState, type SavedCamera } from './cameraState';
+import {
+  atHome,
+  currentCamera,
+  isModified,
+  moveTo,
+  sameCamera,
+  withHome,
+  type CameraState,
+  type SavedCamera,
+} from './cameraState';
 import { fitCamera } from './fitCamera';
 import { sameLive, withLive } from './withLive';
 
@@ -88,7 +97,9 @@ export const createMarinerMount = (
   };
 
   const homeFor = (map: MarinerMap): Camera =>
-    saved ?? map.header?.camera ?? fitCamera(map, { width: container.clientWidth, height: container.clientHeight });
+    saved ??
+    map.header?.camera ??
+    fitCamera(live ? withLive(map, live) : map, { width: container.clientWidth, height: container.clientHeight });
 
   const track = (next: CameraState) => {
     camera = next;
@@ -175,6 +186,10 @@ export const createMarinerMount = (
       live = next;
       // Without options, so that the view keeps the ones it was drawn with.
       shown?.view.setMap(withLive(shown.map, live));
+      // More metrics need more room.
+      if (shown && camera && !sameCamera(camera.home, homeFor(shown.map))) {
+        updateHome();
+      }
     },
     setSavedCamera(next) {
       saved = next;

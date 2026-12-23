@@ -10,6 +10,7 @@ import { type MarinerInstanceState, type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
+import { useListUpdate } from './useListUpdate';
 
 type Props = StandardEditorProps<Binding[], unknown, MarinerOptions, MarinerInstanceState>;
 
@@ -41,13 +42,12 @@ export const BindingsEditor = ({
     [objects, bindings, data]
   );
 
-  const add = () => {
-    const labelName = bindings.at(-1)?.labelName ?? 'instance';
-    onChange([
-      ...bindings,
-      { objectId: '', labelName, labelValue: '', refId: '', metric: 'value', aggregation: 'last' },
-    ]);
-  };
+  const update = useListUpdate(bindings, onChange);
+  const add = () =>
+    update((all) => {
+      const labelName = all.at(-1)?.labelName ?? 'instance';
+      return [...all, { objectId: '', labelName, labelValue: '', refId: '', metric: 'value', aggregation: 'last' }];
+    });
 
   return (
     <div className={styles.table}>
@@ -60,8 +60,10 @@ export const BindingsEditor = ({
           refIds={refIds}
           warning={warnings.find(({ row }) => row === index)}
           thresholds={options?.thresholdColours ? instanceState?.thresholds?.[index] : undefined}
-          onChange={(changed) => onChange(bindings.map((other, i) => (i === index ? changed : other)))}
-          onRemove={() => onChange(bindings.filter((_, i) => i !== index))}
+          onChange={(changes) =>
+            update((all) => all.map((other, i) => (i === index ? { ...other, ...changes } : other)))
+          }
+          onRemove={() => update((all) => all.filter((_, i) => i !== index))}
         />
       ))}
       <div>
@@ -81,14 +83,22 @@ interface RowProps {
   warning?: BindingWarning;
   /** Absent while they do not colour anything. */
   thresholds?: ThresholdsConfig;
-  onChange: (binding: Binding) => void;
+  onChange: (changes: Partial<Binding>) => void;
   onRemove: () => void;
 }
 
-const BindingRow = ({ number, binding, objects, refIds, warning, thresholds, onChange, onRemove }: RowProps) => {
+const BindingRow = ({
+  number,
+  binding,
+  objects,
+  refIds,
+  warning,
+  thresholds,
+  onChange: change,
+  onRemove,
+}: RowProps) => {
   const styles = useStyles2(getStyles);
   const id = useId();
-  const change = (changes: Partial<Binding>) => onChange({ ...binding, ...changes });
 
   return (
     <div role="group" aria-label={`Binding ${number}`} className={styles.row}>

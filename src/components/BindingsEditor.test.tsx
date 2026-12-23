@@ -62,6 +62,16 @@ describe('BindingsEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith([added[1]]);
   });
 
+  it('keeps the text of a field that is left for a click elsewhere, before Grafana gives back the new value', () => {
+    render(editor([web]));
+    const input = row(1).getByLabelText('Metric');
+    fireEvent.change(input, { target: { value: 'typed' } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Add binding' }));
+
+    expect(onChange).toHaveBeenLastCalledWith([{ ...web, metric: 'typed' }, expect.objectContaining({ objectId: '' })]);
+  });
+
   it.each([
     ['Label', { labelName: 'typed' }],
     ['Label value', { labelValue: 'typed' }],

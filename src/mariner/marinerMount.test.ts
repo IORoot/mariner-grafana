@@ -501,6 +501,19 @@ describe('live values', () => {
     expect(states).toHaveLength(published);
   });
 
+  it('fits the diagram again when labels get more lines, but not on a refresh of the same metrics', async () => {
+    Object.defineProperties(container, { clientWidth: { value: 800 }, clientHeight: { value: 200 } });
+    const { mount, shown } = await drawn();
+    const bare = shown.camera()!;
+    mount.setLive(live({ web: { cpu: '1' } }));
+    const labelled = shown.camera()!;
+    expect(labelled.zoom).toBeLessThan(bare.zoom);
+
+    mount.setLive(live({ web: { cpu: '2' } }));
+    expect(shown.camera()).toEqual(labelled);
+    expect(states.at(-1)!.modified).toBe(false);
+  });
+
   it('has Mariner draw once for each refresh, and not at all when nothing changed', async () => {
     const { mount, shown } = await drawn();
     mount.setLive(live({ web: { cpu: '1', mem: '5' } }, { web: '#ff0000' }));
