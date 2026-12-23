@@ -9,7 +9,7 @@ The plugin is not signed or in the Grafana catalogue yet. You build it from the 
 You need [Node.js](https://nodejs.org) 24 or later.
 
 ```sh
-git clone git@github.com:IORoot/mariner-grafana.git
+git clone https://github.com/IORoot/mariner-grafana.git
 cd mariner-grafana
 npm ci
 npm run build

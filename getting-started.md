@@ -19,7 +19,7 @@ You need:
 Get the code and build the plugin:
 
 ```sh
-git clone git@github.com:IORoot/mariner-grafana.git
+git clone https://github.com/IORoot/mariner-grafana.git
 cd mariner-grafana
 npm ci
 npm run build
