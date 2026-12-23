@@ -7,3 +7,4 @@
 - Matches the diagram's background to the Grafana theme.
 - Saves the view you moved to, opens at it, and resets to it.
 - Shows live values from the panel's queries on the objects they are bound to, and marks bound objects without data.
+- Colours an object from its top threshold step, with a switch for each step of each binding and one for the whole panel.

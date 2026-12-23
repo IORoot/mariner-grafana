@@ -7,9 +7,12 @@ import {
   getDisplayProcessor,
   LoadingState,
   ThemeContext,
+  ThresholdsMode,
   toDataFrame,
   type PanelProps,
+  type ThresholdsConfig,
 } from '@grafana/data';
+import { PanelContextProvider, type PanelContext } from '@grafana/ui';
 import { type MarinerOptions } from '../types';
 import { MarinerPanel } from './MarinerPanel';
 
@@ -30,7 +33,7 @@ let bodies: Record<string, string | undefined>;
 const NO_QUERY = { state: LoadingState.Done, series: [] };
 
 const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}, data: object = NO_QUERY) => {
-  const options: MarinerOptions = { source, renderer: '', bindings: [], ...more };
+  const options: MarinerOptions = { source, renderer: '', bindings: [], thresholdColours: true, ...more };
   const fieldConfig = { defaults: {}, overrides: [] };
   const props = { options, onOptionsChange, width, height: 300, data, fieldConfig };
   return <MarinerPanel {...(props as unknown as PanelProps<MarinerOptions>)} />;
@@ -187,6 +190,7 @@ describe('the camera toolbar', () => {
       source: 'server web',
       renderer: '',
       bindings: [],
+      thresholdColours: true,
       camera: moved,
     });
 
@@ -258,12 +262,18 @@ describe('live values', () => {
   const SOURCE = 'server web\nserver db';
   const bind = (objectId: string) => ({ objectId, labelName: 'instance', labelValue: '', metric: 'cpu' });
   const bindings = [bind('web'), bind('db'), bind('gone')];
-  const series = (instance: string, value: number) => {
+  const series = (instance: string, value: number, thresholds?: ThresholdsConfig) => {
     const frame = toDataFrame({
       refId: 'A',
       fields: [
         { name: 'Time', type: FieldType.time, values: [1] },
-        { name: 'Value', type: FieldType.number, values: [value], labels: { instance }, config: { unit: 'percent' } },
+        {
+          name: 'Value',
+          type: FieldType.number,
+          values: [value],
+          labels: { instance },
+          config: { unit: 'percent', thresholds },
+        },
       ],
     });
     // Grafana does this to every field before a panel gets it.
@@ -303,5 +313,41 @@ describe('live values', () => {
 
     rerender(panel(SOURCE, 400, { bindings }, done()));
     expect(sent).toEqual({ web: { cpu: 'no data' }, db: { cpu: 'no data' } });
+  });
+
+  describe('thresholds', () => {
+    const upTo = (top: number): ThresholdsConfig => ({
+      mode: ThresholdsMode.Absolute,
+      steps: [
+        { value: -Infinity, color: 'green' },
+        { value: top, color: 'red' },
+      ],
+    });
+    const data = done(series('web', 90, upTo(80)), series('db', 90, upTo(95)));
+
+    it('turn an object the colour of the top step, unless they are switched off', async () => {
+      const { rerender } = render(panel(SOURCE, 400, { bindings }, data));
+      await waitFor(() => expect(bodies).toEqual({ web: '#f2495c', db: undefined }));
+
+      rerender(panel(SOURCE, 400, { bindings, thresholdColours: false }, data));
+      expect(bodies).toEqual({ web: undefined, db: undefined });
+      expect(sent).toEqual({ web: { cpu: '90%' }, db: { cpu: '90%' } });
+    });
+
+    it('are told to the binding editor for each binding, once until they change', async () => {
+      const onInstanceStateChange = jest.fn();
+      const within = (element: React.ReactElement) => (
+        <PanelContextProvider value={{ onInstanceStateChange } as unknown as PanelContext}>
+          {element}
+        </PanelContextProvider>
+      );
+      const { rerender } = render(within(panel(SOURCE, 400, { bindings: bindings.slice(0, 2) }, data)));
+      await waitFor(() => expect(onInstanceStateChange).toHaveBeenLastCalledWith({ thresholds: [upTo(80), upTo(95)] }));
+      const calls = onInstanceStateChange.mock.calls.length;
+
+      const refreshed = done(series('web', 10, upTo(80)), series('db', 10, upTo(95)));
+      rerender(within(panel(SOURCE, 400, { bindings: bindings.slice(0, 2) }, refreshed)));
+      expect(onInstanceStateChange).toHaveBeenCalledTimes(calls);
+    });
   });
 });

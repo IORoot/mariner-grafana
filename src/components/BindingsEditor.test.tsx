@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { FieldType, toDataFrame, type StandardEditorProps } from '@grafana/data';
+import { FieldType, ThresholdsMode, toDataFrame, type StandardEditorProps, type ThresholdsConfig } from '@grafana/data';
 import { type Binding } from '../mapping/binding';
 import { type MarinerOptions } from '../types';
 import { BindingsEditor } from './BindingsEditor';
@@ -18,8 +18,14 @@ const series = (instance: string, refId = 'A') =>
   toDataFrame({ refId, fields: [{ name: 'Value', type: FieldType.number, values: [1], labels: { instance } }] });
 
 const onChange = jest.fn();
-const editor = (value: Binding[], source = SOURCE, data = [series('web')]) => {
-  const props = { value, onChange, context: { data, options: { source } } };
+const editor = (
+  value: Binding[],
+  source = SOURCE,
+  data = [series('web')],
+  { thresholds, thresholdColours = true }: { thresholds?: ThresholdsConfig[]; thresholdColours?: boolean } = {}
+) => {
+  const instanceState = thresholds && { thresholds };
+  const props = { value, onChange, context: { data, options: { source, thresholdColours }, instanceState } };
   return <BindingsEditor {...(props as unknown as StandardEditorProps<Binding[], unknown, MarinerOptions>)} />;
 };
 const row = (number: number) => within(screen.getByRole('group', { name: `Binding ${number}` }));
@@ -105,5 +111,58 @@ describe('BindingsEditor', () => {
     rerender(editor([web], 'nonsense web'));
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
     expect(await optionsOf(row(1).getByLabelText('Object'))).toHaveLength(3);
+  });
+
+  describe('the switch of each threshold step', () => {
+    const thresholds = (mode = ThresholdsMode.Absolute, ...values: number[]): ThresholdsConfig => ({
+      mode,
+      steps: [-Infinity, ...values].map((value) => ({ value, color: 'red' })),
+    });
+    const two = [thresholds(ThresholdsMode.Absolute, 60, 80), thresholds(ThresholdsMode.Percentage, 90)];
+    const show = (bindings: Binding[], more = {}) =>
+      render(editor(bindings, SOURCE, undefined, { thresholds: two, ...more }));
+    const switches = (number: number) =>
+      row(number)
+        .queryAllByRole('switch')
+        .map((element) => [element.getAttribute('aria-label'), (element as HTMLInputElement).checked]);
+
+    it("shows the steps of each binding's own series, highest first, with only the top one on", () => {
+      show([web, web]);
+      expect(switches(1)).toEqual([
+        ['Colour from 80', true],
+        ['Colour from 60', false],
+        ['Colour from base', false],
+      ]);
+      expect(switches(2)).toEqual([
+        ['Colour from 90%', true],
+        ['Colour from base', false],
+      ]);
+    });
+
+    it('stores what differs from the default, and nothing once it is put back', () => {
+      show([web, { ...web, stepOverrides: [{ step: 90, on: false }] }]);
+      fireEvent.click(row(1).getByRole('switch', { name: 'Colour from 60' }));
+      expect(onChange).toHaveBeenLastCalledWith([
+        { ...web, stepOverrides: [{ step: 60, on: true }] },
+        expect.anything(),
+      ]);
+
+      fireEvent.click(row(2).getByRole('switch', { name: 'Colour from base' }));
+      expect(onChange.mock.lastCall[0][1].stepOverrides).toEqual([
+        { step: 90, on: false },
+        { step: 'base', on: true },
+      ]);
+
+      expect(switches(2)[0]).toEqual(['Colour from 90%', false]);
+      fireEvent.click(row(2).getByRole('switch', { name: 'Colour from 90%' }));
+      expect(onChange.mock.lastCall[0][1].stepOverrides).toEqual([]);
+    });
+
+    it('is not there while threshold colours are off, or before the panel has told its thresholds', () => {
+      const { rerender } = show([web], { thresholdColours: false });
+      expect(switches(1)).toEqual([]);
+      rerender(editor([web]));
+      expect(switches(1)).toEqual([]);
+    });
   });
 });

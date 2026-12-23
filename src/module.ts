@@ -10,12 +10,8 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
   .useFieldConfig({
     // The ones that would do nothing here. What is left decides how a value reads.
     disableStandardOptions: [
-      FieldConfigProperty.Min,
-      FieldConfigProperty.Max,
-      FieldConfigProperty.FieldMinMax,
       FieldConfigProperty.DisplayName,
       FieldConfigProperty.Color,
-      FieldConfigProperty.Thresholds,
       FieldConfigProperty.Links,
       FieldConfigProperty.Actions,
       FieldConfigProperty.Filterable,
@@ -38,6 +34,13 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         description: 'The series that feed each object. An empty label value means the id of the object.',
         editor: BindingsEditor,
         defaultValue: [],
+      })
+      .addBooleanSwitch({
+        path: 'thresholdColours',
+        name: 'Threshold colours',
+        description:
+          "Let thresholds colour the objects. Each binding chooses which steps do. Off keeps the diagram's own.",
+        defaultValue: true,
       })
       .addSelect({
         path: 'renderer',
