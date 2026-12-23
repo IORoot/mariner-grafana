@@ -194,6 +194,23 @@ describe('the camera toolbar', () => {
     expect(screen.queryByText('Modified')).not.toBeInTheDocument();
   });
 
+  it('turns to the view from above and back, and shows which one it is', async () => {
+    render(panel('server web'));
+    const [iso, top] = [await screen.findByRole('radio', { name: 'Iso' }), screen.getByRole('radio', { name: 'Top' })];
+    expect(iso).toBeChecked();
+
+    fireEvent.click(top);
+    expect(camera).toMatchObject({ yaw: -45, pitch: 90 });
+    expect(top).toBeChecked();
+
+    act(() => drag(moved));
+    expect(top).not.toBeChecked();
+    expect(iso).not.toBeChecked();
+
+    fireEvent.click(iso);
+    expect(camera).toEqual({ panX: -9, panY: 1, zoom: 7, yaw: 0 });
+  });
+
   it('saves the camera in the options, and says that the dashboard must be saved too', async () => {
     const { rerender } = render(panel('server web'));
     await screen.findByRole('button', { name: 'Save view' });

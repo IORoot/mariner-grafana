@@ -9,12 +9,15 @@ import {
 } from 'mariner-js';
 import { type LiveState } from '../mapping/liveState';
 import {
+  angleOf,
   atHome,
   currentCamera,
   isModified,
   moveTo,
   sameCamera,
+  seenFrom,
   withHome,
+  type Angle,
   type CameraState,
   type SavedCamera,
 } from './cameraState';
@@ -36,6 +39,8 @@ export interface MountState {
   readonly error?: Error;
   /** Whether the user has moved the camera away from where `resetCamera` puts it. */
   readonly modified?: boolean;
+  /** The angle the camera looks from. Absent if it is not one of the two with a name. */
+  readonly angle?: Angle;
 }
 
 /** How to draw a source, apart from what it says itself. */
@@ -56,6 +61,8 @@ export interface MarinerMount {
   setSavedCamera(camera: SavedCamera | undefined): void;
   /** Tells the mount that the container has another size. */
   resized(): void;
+  /** Looks from this angle: at the whole diagram if it was all in view before, or else at the same spot. */
+  setAngle(angle: Angle): void;
   /** Undoes the user's own camera moves. */
   resetCamera(): void;
   /** Where the camera is now, or undefined while nothing is drawn. */
@@ -84,7 +91,8 @@ const ignorePageKeys = (host: HTMLElement) => {
 
 /**
  * `container` needs a size and to be positioned, and nothing else may put children in it.
- * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified` changes.
+ * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified` or `angle`
+ * changes.
  * `onClick` is told the id of each object or link that is clicked, and whether Cmd or Ctrl was held. A drag is no click.
  */
 export const createMarinerMount = (
@@ -108,15 +116,20 @@ export const createMarinerMount = (
     onChange(state);
   };
 
-  const homeFor = (map: MarinerMap): Camera =>
-    saved ??
-    map.header?.camera ??
-    fitCamera(live ? withLive(map, live) : map, { width: container.clientWidth, height: container.clientHeight });
+  const fit = (map: MarinerMap, angle?: Angle): Camera =>
+    fitCamera(
+      live ? withLive(map, live) : map,
+      { width: container.clientWidth, height: container.clientHeight },
+      angle
+    );
+
+  const homeFor = (map: MarinerMap): Camera => saved ?? map.header?.camera ?? fit(map);
 
   const track = (next: CameraState) => {
     camera = next;
-    if (isModified(next) !== state.modified) {
-      publish({ ...state, modified: isModified(next) });
+    const [modified, angle] = [isModified(next), angleOf(currentCamera(next))];
+    if (modified !== state.modified || angle !== state.angle) {
+      publish({ ...state, modified, angle });
     }
   };
 
@@ -194,7 +207,7 @@ export const createMarinerMount = (
       removeShown();
       shown = { host, view, map };
       host.style.visibility = '';
-      publish({ drawn: shown, modified: isModified(camera) });
+      publish({ drawn: shown, modified: isModified(camera), angle: angleOf(currentCamera(camera)) });
     } catch (error) {
       host.remove();
       if (latest === request) {
@@ -227,6 +240,15 @@ export const createMarinerMount = (
       updateHome();
     },
     resized: updateHome,
+    setAngle(angle) {
+      if (!shown || !camera) {
+        return;
+      }
+      const { map } = shown;
+      const now = currentCamera(camera);
+      const isFitted = sameCamera(now, fit(map, 'iso')) || sameCamera(now, fit(map, 'top'));
+      show(moveTo(camera, isFitted ? fit(map, angle) : seenFrom(angle, now)));
+    },
     resetCamera() {
       if (camera) {
         show(atHome(camera.home));

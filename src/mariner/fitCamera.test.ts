@@ -47,6 +47,26 @@ describe('fitCamera', () => {
     expect(((camera.panX + camera.panY) / Math.sqrt(6)) * 8).toBeCloseTo(8);
   });
 
+  it('fits the view from above, where the ground is not foreshortened', () => {
+    // 20 x 10 units is 160 x 80 px. How tall the object is makes no difference.
+    const wide = box({ x: 5, y: 5 }, { width: 20, depth: 10, height: 30 });
+
+    const camera = fitCamera(mapOf(wide), { width: 1000, height: 160 + 80 }, 'top');
+    expect(camera).toMatchObject({ yaw: -45, pitch: 90 });
+    expect(camera.zoom).toBeCloseTo(2, 3);
+    expect(camera.panX).toBeCloseTo(0);
+    expect(camera.panY).toBeCloseTo(0);
+    expect(fitCamera(mapOf(wide), { width: 160 + 80, height: 1000 }, 'top').zoom).toBeCloseTo(1, 3);
+  });
+
+  it('leaves the room for live values at the bottom in the view from above too', () => {
+    const live = { ...square, live: { cpu: { value: '1' } } };
+    const camera = fitCamera(mapOf(live), { width: 1000, height: 80 + 80 + 16 }, 'top');
+
+    expect(camera.zoom).toBeCloseTo(1, 3);
+    expect(camera.panY * 8).toBeCloseTo(8);
+  });
+
   it('does not blow a small diagram up beyond a readable size', () => {
     expect(fitCamera(mapOf(square), { width: 5000, height: 5000 }).zoom).toBe(3);
   });

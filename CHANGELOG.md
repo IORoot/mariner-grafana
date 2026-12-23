@@ -10,3 +10,4 @@
 - Colours an object from its top threshold step, with a switch for each step of each binding and one for the whole panel.
 - Opens a data link, set per object, when an object or its label is clicked.
 - Hides or shows the labels with a button on the panel.
+- Switches between the isometric view and the view from above with buttons on the panel.

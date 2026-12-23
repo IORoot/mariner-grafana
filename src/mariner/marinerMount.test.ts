@@ -407,13 +407,39 @@ describe('the camera', () => {
     expect(modified()).toBe(true);
   });
 
+  it('turns to the view from above and back, fitted while the user has not moved', async () => {
+    resizeTo(800, 400);
+    const { mount, shown } = await drawn('server web\nserver db\nweb --> db');
+    const fitted = shown.camera();
+    expect(states.at(-1)).toMatchObject({ angle: 'iso', modified: false });
+
+    mount.setAngle('top');
+    expect(shown.camera()).toMatchObject({ yaw: -45, pitch: 90 });
+    expect(states.at(-1)).toMatchObject({ angle: 'top', modified: true });
+
+    mount.setAngle('iso');
+    expect(shown.camera()).toEqual(fitted);
+    expect(states.at(-1)).toMatchObject({ angle: 'iso', modified: false });
+  });
+
+  it('keeps the spot and the zoom when it turns after the user has moved', async () => {
+    const { mount, shown } = await drawn('server web');
+    shown.drag({ panX: 3, panY: 4, zoom: 2, yaw: 20, pitch: 60 });
+    expect(states.at(-1)!.angle).toBeUndefined();
+
+    mount.setAngle('top');
+    expect(shown.camera()).toEqual({ panX: 3, panY: 4, zoom: 2, yaw: -45, pitch: 90 });
+    mount.setAngle('iso');
+    expect(shown.camera()).toEqual({ panX: 3, panY: 4, zoom: 2, yaw: 0 });
+  });
+
   it('keeps an error on show while the camera moves', async () => {
     const { mount, shown } = await drawn('server web');
     mount.setSource('nonsense');
     await waitFor(() => expect(states).toHaveLength(2));
     shown.drag(moved);
 
-    expect(states[2]).toEqual({ ...states[1], modified: true });
+    expect(states[2]).toEqual({ ...states[1], modified: true, angle: undefined });
     expect(states[2].error).toBeDefined();
   });
 

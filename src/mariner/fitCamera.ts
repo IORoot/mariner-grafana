@@ -1,5 +1,5 @@
 import { type Camera, type MarinerMap } from 'mariner-js';
-import { PX_PER_UNIT } from './cameraState';
+import { ANGLES, PX_PER_UNIT, type Angle } from './cameraState';
 
 /** Mariner's own lowest zoom. */
 const MIN_ZOOM = 0.1;
@@ -15,17 +15,50 @@ const range = (values: number[]) => {
   return { size: high - low, middle: (low + high) / 2 };
 };
 
-/**
- * The camera that shows the whole diagram, with the live values on it, from the default isometric angle in a panel of
- * this many px.
- */
-export const fitCamera = ({ nodes }: MarinerMap, panel: { width: number; height: number }): Camera => {
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Where a spot shows from each angle, in units right of and above the ground's origin, and the ground at such a place. */
+const PROJECTIONS: Record<
+  Angle,
+  {
+    across: (spot: Spot) => number;
+    up: (spot: Spot) => number;
+    ground: (across: number, up: number) => { x: number; y: number };
+  }
+> = {
+  iso: {
+    across: ({ x, y }) => (x - y) / Math.SQRT2,
+    up: ({ x, y, z }) => (2 * z - x - y) / Math.sqrt(6),
+    ground: (across, up) => {
+      const [difference, sum] = [across * Math.SQRT2, -up * Math.sqrt(6)];
+      return { x: (sum + difference) / 2, y: (sum - difference) / 2 };
+    },
+  },
+  top: {
+    across: ({ x }) => x,
+    up: ({ y }) => -y,
+    ground: (across, up) => ({ x: across, y: -up }),
+  },
+};
+
+/** The camera that shows the whole diagram, with the live values on it, in a panel of this many px. */
+export const fitCamera = (
+  { nodes }: MarinerMap,
+  panel: { width: number; height: number },
+  angle: Angle = 'iso'
+): Camera => {
+  const project = PROJECTIONS[angle];
   const corners = nodes.flatMap(({ position: { x, y, z }, size: { width, depth, height } }) =>
-    [x, x + width].flatMap((cx) => [y, y + depth].flatMap((cy) => [z, z + height].map((cz) => ({ cx, cy, cz }))))
+    [x, x + width].flatMap((cx) =>
+      [y, y + depth].flatMap((cy) => [z, z + height].map((cz) => ({ x: cx, y: cy, z: cz })))
+    )
   );
-  // Units right of and above the ground's origin on screen, in the isometric view.
-  const across = range(corners.map(({ cx, cy }) => (cx - cy) / Math.SQRT2));
-  const up = range(corners.map(({ cx, cy, cz }) => (2 * cz - cx - cy) / Math.sqrt(6)));
+  const across = range(corners.map(project.across));
+  const up = range(corners.map(project.up));
 
   const metricsPx = nodes.some(({ live }) => live) ? METRICS_PX : 0;
 
@@ -36,13 +69,11 @@ export const fitCamera = ({ nodes }: MarinerMap, panel: { width: number; height:
   );
 
   // Pan is a spot on the ground, counted from the middle of the diagram's footprint.
-  const difference = across.middle * Math.SQRT2;
-  const aim = up.middle - metricsPx / 2 / (zoom * PX_PER_UNIT);
-  const sum = -aim * Math.sqrt(6);
+  const aim = project.ground(across.middle, up.middle - metricsPx / 2 / (zoom * PX_PER_UNIT));
   return {
-    panX: (sum + difference) / 2 - range(corners.map(({ cx }) => cx)).middle,
-    panY: (sum - difference) / 2 - range(corners.map(({ cy }) => cy)).middle,
+    panX: aim.x - range(corners.map(({ x }) => x)).middle,
+    panY: aim.y - range(corners.map(({ y }) => y)).middle,
     zoom,
-    yaw: 0,
+    ...ANGLES[angle],
   };
 };

@@ -47,6 +47,22 @@ export const sameCamera = (one: Camera, other: Camera): boolean => {
   );
 };
 
+/** The two angles to look at the diagram from, the same as in Mariner's own app. */
+export const ANGLES = { iso: { yaw: 0 }, top: { yaw: -45, pitch: 90 } } as const;
+export type Angle = keyof typeof ANGLES;
+
+/** The same spot at the same zoom, seen from another angle. */
+export const seenFrom = (angle: Angle, { panX, panY, zoom }: Camera): Camera => ({
+  panX,
+  panY,
+  zoom,
+  ...ANGLES[angle],
+});
+
+/** Which of the angles a camera looks from, or undefined if it is another one. */
+export const angleOf = (camera: Camera): Angle | undefined =>
+  (['iso', 'top'] as const).find((angle) => sameCamera(seenFrom(angle, camera), camera));
+
 /** The state on load, and after a reset. */
 export const atHome = (home: Camera): CameraState => ({ home });
 
