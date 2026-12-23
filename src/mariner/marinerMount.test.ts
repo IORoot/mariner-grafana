@@ -23,6 +23,11 @@ interface Drawing {
   drag: (camera: Camera) => void;
   /** Clicks as the user's mouse does, on an object or on the background, with Cmd or Ctrl held or not. */
   click: (ref: ElementRef | null, held?: boolean) => void;
+  /** Rests the mouse on an object, or on the background. */
+  hover: (ref: ElementRef | null) => void;
+  /** The element Mariner drew into, and the containers it shows collapsed. */
+  element: HTMLElement;
+  collapsed: string[];
   /** What Mariner has highlighted. */
   selected: () => readonly ElementRef[];
   succeed: () => Promise<void>;
@@ -63,6 +68,7 @@ beforeEach(() => {
         };
         let map: MarinerMap | undefined;
         let redraws = 0;
+        const collapsed: string[] = [];
         const view = {
           setMap: (next: MarinerMap) => {
             map = next;
@@ -73,6 +79,7 @@ beforeEach(() => {
           setCamera: (next: Camera) => {
             camera = next;
           },
+          getViewState: () => ({ collapsed }),
           setSelection: (ref: ElementRef | null) => select(ref ? [ref] : []),
           on: (event: string, listener: (payload: unknown) => void) => {
             listeners[event] = listener;
@@ -109,6 +116,9 @@ beforeEach(() => {
             select(ref ? [ref] : []);
             listeners[held ? 'toggle' : 'click']?.(ref);
           },
+          hover: (ref) => listeners.hover?.(ref),
+          element,
+          collapsed,
           selected: () => selection,
           succeed: () => finish(`drawn: ${source}`, view as unknown as View),
           fail: () => finish(`cannot draw: ${source}`),
@@ -576,6 +586,73 @@ describe('clicks', () => {
     expect(shown.selected()).toEqual([]);
     shown.click(web, true);
     expect(shown.selected()).toEqual([]);
+  });
+
+  /** Puts labels where Mariner does, each 100 px wide and 20 high, 100 px below the last. A hidden one is inert. */
+  const label = (shown: Drawing, texts: string[], hidden: string[] = []) => {
+    for (const [index, text] of texts.entries()) {
+      const element = document.createElement('div');
+      element.dataset.mariner = 'label';
+      element.textContent = text;
+      element.toggleAttribute('inert', hidden.includes(text));
+      element.getBoundingClientRect = () => new DOMRect(0, index * 100, 100, 20);
+      shown.element.append(element);
+    }
+  };
+  /** A click of the mouse at a height, where Mariner itself finds `ref`. */
+  const clickAt = (shown: Drawing, clientY: number, ref: ElementRef | null) => {
+    const canvas = document.createElement('canvas');
+    shown.element.append(canvas);
+    canvas.addEventListener('click', () => shown.click(ref));
+    canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY }));
+  };
+
+  it('takes a click on a label for one on its object, whatever is behind it', async () => {
+    const { shown } = await drawn();
+    label(shown, ['web', 'db', 'a link']);
+    clickAt(shown, 10, null);
+    expect(onClick).toHaveBeenLastCalledWith('web', false);
+    clickAt(shown, 110, web);
+    expect(onClick).toHaveBeenLastCalledWith('db', false);
+    // Beside the labels, and on a link's label, Mariner's own answer counts.
+    clickAt(shown, 50, web);
+    expect(onClick).toHaveBeenLastCalledWith('web', false);
+    clickAt(shown, 210, { kind: 'link', id: 'wire' });
+    expect(onClick).toHaveBeenLastCalledWith('wire', false);
+    expect(onClick).toHaveBeenCalledTimes(4);
+  });
+
+  it('takes no notice of a label that Mariner hides', async () => {
+    const { shown } = await drawn();
+    label(shown, ['web', 'db'], ['web']);
+    clickAt(shown, 10, null);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('still knows the labels when a container is collapsed, which hides what is in it', async () => {
+    const mount = createMount();
+    mount.setSource('zone outer {\n  zone inner {\n    server web\n  }\n}\nserver db');
+    const shown = await drawing(0);
+    await shown.succeed();
+    shown.collapsed.push('outer');
+    label(shown, ['outer', 'db']);
+    clickAt(shown, 110, null);
+    expect(onClick).toHaveBeenLastCalledWith('db', false);
+  });
+
+  it('shows a hand over what is clickable, and over its label', async () => {
+    const { mount, shown } = await drawn();
+    mount.setClickable(['web']);
+    label(shown, ['web', 'db']);
+    const cursorAt = (clientY: number, ref: ElementRef | null) => {
+      shown.hover(ref);
+      shown.element.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY }));
+      return shown.element.style.cursor;
+    };
+    expect(cursorAt(50, web)).toBe('pointer');
+    expect(cursorAt(50, null)).toBe('');
+    expect(cursorAt(10, null)).toBe('pointer');
+    expect(cursorAt(110, web)).toBe('');
   });
 
   it('still tells of them on a diagram drawn later', async () => {

@@ -1,4 +1,12 @@
-import { parse, render, type Camera, type MarinerMap, type RenderOptions, type View } from 'mariner-js';
+import {
+  parse,
+  render,
+  type Camera,
+  type ElementRef,
+  type MarinerMap,
+  type RenderOptions,
+  type View,
+} from 'mariner-js';
 import { type LiveState } from '../mapping/liveState';
 import {
   atHome,
@@ -11,6 +19,7 @@ import {
   type SavedCamera,
 } from './cameraState';
 import { fitCamera } from './fitCamera';
+import { labelledNode } from './labelledNode';
 import { sameLive, withLive } from './withLive';
 
 /** A diagram that is on screen. */
@@ -41,6 +50,8 @@ export interface MarinerMount {
   setSource(source: string, options?: DrawOptions): void;
   /** What to show on the diagram from now on, in place of the last. It also goes on every diagram drawn later. */
   setLive(live: LiveState): void;
+  /** The ids of the objects and links to show a hand over. */
+  setClickable(ids: readonly string[]): void;
   /** The camera to open at and reset to. Without one that is the diagram header's, or else the one that fits. */
   setSavedCamera(camera: SavedCamera | undefined): void;
   /** Tells the mount that the container has another size. */
@@ -86,6 +97,7 @@ export const createMarinerMount = (
   let latest = {};
   /** What the diagram on screen shows, and what the next one will. */
   let live: LiveState | undefined;
+  let clickable: readonly string[] = [];
   let saved: SavedCamera | undefined;
   /** Kept from one drawing to the next, so that an edit, renderer or theme change does not lose where the user is. */
   let camera: CameraState | undefined;
@@ -161,8 +173,24 @@ export const createMarinerMount = (
       view.on('camera', (moved) => camera && track(moveTo(camera, moved)));
       // Mariner highlights what is clicked or boxed in, which means nothing here. This also keeps its panels closed.
       view.on('select', (refs) => refs.length > 0 && view.setSelection(null));
-      view.on('click', (ref) => ref && onClick(ref.id, false));
-      view.on('toggle', (ref) => ref && onClick(ref.id, true));
+      const labelled = (event: MouseEvent) => labelledNode(host, map, view.getViewState().collapsed, event);
+      /** Whose label is being clicked. It is known before Mariner tells of the click. */
+      let clickedLabel: string | undefined;
+      host.addEventListener('click', (event) => (clickedLabel = labelled(event)), { capture: true });
+      const clicked = (ref: ElementRef | null, held: boolean) => {
+        const id = clickedLabel ?? ref?.id;
+        if (id !== undefined) {
+          onClick(id, held);
+        }
+      };
+      view.on('click', (ref) => clicked(ref, false));
+      view.on('toggle', (ref) => clicked(ref, true));
+      let hovered: ElementRef | null = null;
+      view.on('hover', (ref) => (hovered = ref));
+      host.addEventListener('pointermove', (event) => {
+        const id = clickable.length > 0 ? (labelled(event) ?? hovered?.id) : undefined;
+        host.style.cursor = id !== undefined && clickable.includes(id) ? 'pointer' : '';
+      });
       removeShown();
       shown = { host, view, map };
       host.style.visibility = '';
@@ -190,6 +218,9 @@ export const createMarinerMount = (
       if (shown && camera && !sameCamera(camera.home, homeFor(shown.map))) {
         updateHome();
       }
+    },
+    setClickable(ids) {
+      clickable = ids;
     },
     setSavedCamera(next) {
       saved = next;

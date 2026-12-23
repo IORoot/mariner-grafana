@@ -51,6 +51,10 @@ export const MarinerPanel = ({
     return () => created.dispose();
   }, []);
 
+  useEffect(() => {
+    mount.current?.setClickable(links.map(({ objectId }) => objectId));
+  }, [links]);
+
   // Before the source, so that the diagram opens at the saved camera.
   useEffect(() => {
     mount.current?.setSavedCamera(camera);
