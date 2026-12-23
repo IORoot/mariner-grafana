@@ -17,7 +17,7 @@ export type BindingResult =
     };
 
 export interface BindingWarning {
-  type: 'unknown-object' | 'no-matching-series';
+  type: 'unknown-object' | 'no-matching-series' | 'duplicate-metric';
   /** The binding's position in the list given to `mapBindings`. */
   row: number;
   binding: Binding;
@@ -51,12 +51,18 @@ export function mapBindings(
   const known = new Set(objectIds);
   const results: BindingResult[] = [];
   const warnings: BindingWarning[] = [];
+  const named = new Set<string>();
 
   bindings.forEach((binding, row) => {
     if (!known.has(binding.objectId)) {
       warnings.push({ type: 'unknown-object', row, binding });
       return;
     }
+    const name = JSON.stringify([binding.objectId, binding.metric]);
+    if (named.has(name)) {
+      warnings.push({ type: 'duplicate-metric', row, binding });
+    }
+    named.add(name);
     const matches = frames
       .filter((frame) => !binding.refId || frame.refId === binding.refId)
       .flatMap((frame) => matchingSeries(frame, binding));

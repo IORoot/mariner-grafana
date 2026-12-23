@@ -14,7 +14,7 @@ export interface CameraState {
 /** Mariner's own tilt when a camera has no pitch: the isometric angle, in degrees. */
 const DEFAULT_PITCH = (Math.atan(Math.SQRT1_2) * 180) / Math.PI;
 /** Mariner draws one map unit as this many px at zoom 1. */
-const PX_PER_UNIT = 8;
+export const PX_PER_UNIT = 8;
 
 const PAN_TOLERANCE_PX = 1;
 const ZOOM_TOLERANCE = 0.001;

@@ -18,12 +18,12 @@ export const toSourceProblem = (error: Error): SourceProblem => {
   return { message: message.startsWith(prefix) ? message.slice(prefix.length) : message, line, column };
 };
 
-/** Checks a source without drawing it. */
-export const findSourceProblem = async (source: string): Promise<SourceProblem | undefined> => {
+/** Checks a source without drawing it. `renderer` is the one that is used in place of the diagram's own, if any. */
+export const findSourceProblem = async (source: string, renderer?: string): Promise<SourceProblem | undefined> => {
   try {
     const { header } = await parse(source);
     // Mariner only looks at this when it draws.
-    if (header?.renderer && !rendererNames().includes(header.renderer)) {
+    if (!renderer && header?.renderer && !rendererNames().includes(header.renderer)) {
       return { message: `Unknown renderer "${header.renderer}"` };
     }
     return undefined;

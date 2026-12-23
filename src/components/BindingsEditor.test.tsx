@@ -62,6 +62,15 @@ describe('BindingsEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith([added[1]]);
   });
 
+  it('warns when two rows give one object the same metric name', async () => {
+    render(editor([web, web]));
+
+    expect(await row(2).findByRole('status')).toHaveTextContent(
+      '"web" has a metric "cpu" already, which this replaces'
+    );
+    expect(row(1).queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('keeps the text of a field that is left for a click elsewhere, before Grafana gives back the new value', () => {
     render(editor([web]));
     const input = row(1).getByLabelText('Metric');

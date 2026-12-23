@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { type StandardEditorProps } from '@grafana/data';
 import { CodeEditor, FieldValidationMessage, type Monaco, type MonacoEditor } from '@grafana/ui';
 import { describeProblem, findSourceProblem, type SourceProblem } from '../mariner/sourceProblem';
+import { type MarinerOptions } from '../types';
 
 /** How long typing has to pause before the text is checked. */
 const CHECK_DELAY_MS = 300;
@@ -10,7 +11,12 @@ const CHECK_DELAY_MS = 300;
  * Checks the text while it is typed, but applies it only on blur or on save (Ctrl/Cmd+S),
  * so a half-typed diagram is not drawn.
  */
-export const SourceEditor = ({ value = '', onChange }: StandardEditorProps<string>) => {
+export const SourceEditor = ({
+  value = '',
+  onChange,
+  context: { options },
+}: StandardEditorProps<string, unknown, MarinerOptions>) => {
+  const renderer = options?.renderer;
   const [text, setText] = useState(value);
   const [problem, setProblem] = useState<SourceProblem>();
   const [mounted, setMounted] = useState<{ editor: MonacoEditor; monaco: Monaco }>();
@@ -25,7 +31,7 @@ export const SourceEditor = ({ value = '', onChange }: StandardEditorProps<strin
   useEffect(() => {
     let current = true;
     const timer = setTimeout(async () => {
-      const found = await findSourceProblem(text);
+      const found = await findSourceProblem(text, renderer);
       if (current) {
         setProblem(found);
       }
@@ -34,7 +40,7 @@ export const SourceEditor = ({ value = '', onChange }: StandardEditorProps<strin
       current = false;
       clearTimeout(timer);
     };
-  }, [text]);
+  }, [text, renderer]);
 
   useEffect(() => {
     const model = mounted?.editor.getModel();

@@ -42,7 +42,7 @@ export const BindingsEditor = ({
     [objects, bindings, data]
   );
 
-  const update = useListUpdate(bindings, onChange);
+  const { update, change, remove } = useListUpdate(bindings, onChange);
   const add = () =>
     update((all) => {
       const labelName = all.at(-1)?.labelName ?? 'instance';
@@ -60,10 +60,8 @@ export const BindingsEditor = ({
           refIds={refIds}
           warning={warnings.find(({ row }) => row === index)}
           thresholds={options?.thresholdColours ? instanceState?.thresholds?.[index] : undefined}
-          onChange={(changes) =>
-            update((all) => all.map((other, i) => (i === index ? { ...other, ...changes } : other)))
-          }
-          onRemove={() => update((all) => all.filter((_, i) => i !== index))}
+          onChange={(changes) => change(index, changes)}
+          onRemove={() => remove(index)}
         />
       ))}
       <div>
@@ -191,9 +189,12 @@ const StepSwitches = ({ thresholds: { mode, steps }, overrides, onChange }: Step
 };
 
 const describeWarning = ({ type, binding }: BindingWarning): string => {
-  const { objectId, labelName, labelValue, refId } = binding;
+  const { objectId, labelName, labelValue, refId, metric } = binding;
   if (type === 'unknown-object') {
     return objectId ? `"${objectId}" is not in the diagram` : 'Choose an object';
+  }
+  if (type === 'duplicate-metric') {
+    return `"${objectId}" has a metric "${metric}" already, which this replaces`;
   }
   return `No series${refId ? ` from query ${refId}` : ''} has ${labelName} = "${labelValue || objectId}"`;
 };

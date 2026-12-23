@@ -157,3 +157,9 @@ Checked against published `mariner-js` 0.3.2 and a running Grafana 12.4.18. Wher
 - **Mariner's own controls:** its click-to-open metrics panel, reset button and other built-in controls that conflict with the panel's behaviour are hidden or cleared.
 - **Parse errors:** the source is parsed before rendering, so an error never clears the diagram on screen.
 - **Mapping code:** has no runtime import from Mariner, so it can be tested without a browser.
+
+Decided while building:
+
+- **Live values:** they are put on the copy of the map that also carries the colours, not sent through the view's update method. That method redraws the whole diagram on every call, which stopped the page for seconds with many metrics.
+- **Opening camera:** the saved camera comes first, then the camera in the diagram's header, then the fit.
+- **Several bindings on one object:** the object is neutral only when none of them has data. The most severe overriding threshold step gives the colour. Two bindings with the same metric name get a warning, and the later one shows.

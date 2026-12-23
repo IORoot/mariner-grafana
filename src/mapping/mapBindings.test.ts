@@ -56,6 +56,16 @@ describe('mapBindings', () => {
     expect(valuesOf([binding({ refId: 'A' }), binding({ refId: 'B' })], frames)).toEqual([10, 20]);
   });
 
+  it('warns when a binding takes the place of an earlier one, by having its object and metric name', () => {
+    const [first, other, again] = [binding(), binding({ metric: 'memory' }), binding({ labelValue: 'db' })];
+    const frames = [series({ instance: 'web' }, [[1, 10]])];
+
+    expect(mapBindings(['web'], [first, other, again], frames).warnings).toEqual([
+      { type: 'duplicate-metric', row: 2, binding: again },
+      { type: 'no-matching-series', row: 2, binding: again },
+    ]);
+  });
+
   describe('aggregation', () => {
     // Last values: 4 at t=30, 9 at t=20, 2 at t=10. The larger, older points must not count.
     const frames = [

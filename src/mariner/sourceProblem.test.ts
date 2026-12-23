@@ -18,6 +18,10 @@ describe('findSourceProblem', () => {
 
     expect(problem).toEqual({ message: 'Unknown renderer "nope"' });
   });
+
+  it('does not mind the renderer in the header when another one is used', async () => {
+    expect(await findSourceProblem('%%{ renderer: nope }%%\nserver web', 'sketch')).toBeUndefined();
+  });
 });
 
 describe('describeProblem', () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
-import { colorManipulator, LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
+import { LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
 import { Alert, usePanelContext, useStyles2, useTheme2 } from '@grafana/ui';
 import { openLink } from '../links/objectLink';
 import { toLiveState } from '../mapping/liveState';
@@ -9,6 +9,7 @@ import { toSavedCamera } from '../mariner/cameraState';
 import { diagramObjects } from '../mariner/diagramObjects';
 import { createMarinerMount, type MarinerMount, type MountState } from '../mariner/marinerMount';
 import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
+import { toHex } from '../toHex';
 import { type MarinerInstanceState, type MarinerOptions } from '../types';
 import { CameraToolbar } from './CameraToolbar';
 
@@ -26,8 +27,7 @@ export const MarinerPanel = ({
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
   const { canvas, primary } = theme.colors.background;
-  // Mariner reads only #rrggbb.
-  const colour = colorManipulator.asHexString(transparent ? canvas : primary).slice(0, 7);
+  const colour = toHex(transparent ? canvas : primary);
   const diagram = useRef<HTMLDivElement>(null);
   const mount = useRef<MarinerMount | null>(null);
   const [{ drawn, error, modified = false }, setState] = useState<MountState>({});

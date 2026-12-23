@@ -1,4 +1,5 @@
-import { colorManipulator, getScaleCalculator, type GrafanaTheme2, type Threshold } from '@grafana/data';
+import { getScaleCalculator, type GrafanaTheme2, type Threshold } from '@grafana/data';
+import { toHex } from '../toHex';
 import { type StepOverride } from './binding';
 import { type BindingResult } from './mapBindings';
 
@@ -45,14 +46,8 @@ export function thresholdColours(results: readonly BindingResult[], theme: Grafa
     // The lists of two bindings can differ in length, so a step ranks by how far up its own list it is.
     const severity = index / Math.max(steps.length - 1, 1);
     if (severity > (worst.get(binding.objectId)?.severity ?? -1)) {
-      worst.set(binding.objectId, { severity, colour: toHex(steps[index].color, theme) });
+      worst.set(binding.objectId, { severity, colour: toHex(theme.visualization.getColorByName(steps[index].color)) });
     }
   }
   return new Map([...worst].map(([objectId, { colour }]) => [objectId, colour]));
 }
-
-/** Mariner reads only #rrggbb. By way of rgb(), because asHexString leaves #rgb as it is. */
-const toHex = (colour: string, theme: GrafanaTheme2): string => {
-  const { asHexString, asRgbString } = colorManipulator;
-  return asHexString(asRgbString(theme.visualization.getColorByName(colour))).slice(0, 7);
-};

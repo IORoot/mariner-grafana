@@ -186,7 +186,7 @@ export const createMarinerMount = (
       live = next;
       // Without options, so that the view keeps the ones it was drawn with.
       shown?.view.setMap(withLive(shown.map, live));
-      // More metrics need more room.
+      // The first metrics need more room.
       if (shown && camera && !sameCamera(camera.home, homeFor(shown.map))) {
         updateHome();
       }

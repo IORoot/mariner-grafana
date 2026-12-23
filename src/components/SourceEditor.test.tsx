@@ -30,8 +30,12 @@ jest.mock('@grafana/ui', () => {
 });
 
 const onChange = jest.fn();
-const editor = (value: string) => {
-  const props = { value, onChange } as unknown as StandardEditorProps<string>;
+const editor = (value: string, renderer = '') => {
+  const props = {
+    value,
+    onChange,
+    context: { data: [], options: { renderer } },
+  } as unknown as StandardEditorProps<string>;
   return <SourceEditor {...props} />;
 };
 const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
@@ -81,6 +85,17 @@ describe('SourceEditor', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Unknown renderer "nope"');
     expect(setModelMarkers).toHaveBeenLastCalledWith('the model', expect.any(String), []);
+  });
+
+  it('stops reporting an unknown renderer once the panel overrides it', async () => {
+    const source = '%%{ renderer: nope }%%\nserver web';
+    const { rerender } = render(editor(source));
+    await wait(1000);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    rerender(editor(source, 'sketch'));
+    await wait(1000);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('checks a source that is changed from outside the editor', async () => {

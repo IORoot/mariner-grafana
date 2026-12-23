@@ -16,7 +16,7 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
   const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
-  const update = useListUpdate(links, onChange);
+  const { update, change, remove } = useListUpdate(links, onChange);
 
   return (
     <div className={styles.table}>
@@ -27,10 +27,8 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
           link={link}
           objects={objects ?? []}
           warning={objects && warningFor(links, index, objects)}
-          onChange={(changes) =>
-            update((all) => all.map((other, i) => (i === index ? { ...other, ...changes } : other)))
-          }
-          onRemove={() => update((all) => all.filter((_, i) => i !== index))}
+          onChange={(changes) => change(index, changes)}
+          onRemove={() => remove(index)}
         />
       ))}
       <div>

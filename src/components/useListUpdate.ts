@@ -9,8 +9,14 @@ export const useListUpdate = <T>(list: T[], onChange: (list: T[]) => void) => {
   useEffect(() => {
     latest.current = list;
   });
-  return (change: (list: T[]) => T[]) => {
-    latest.current = change(latest.current);
+  const update = (next: (list: T[]) => T[]) => {
+    latest.current = next(latest.current);
     onChange(latest.current);
+  };
+  return {
+    update,
+    change: (index: number, changes: Partial<T>) =>
+      update((all) => all.map((item, i) => (i === index ? { ...item, ...changes } : item))),
+    remove: (index: number) => update((all) => all.filter((_, i) => i !== index)),
   };
 };
