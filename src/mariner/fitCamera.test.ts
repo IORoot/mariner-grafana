@@ -1,4 +1,5 @@
 import { type MapNode, type MarinerMap } from 'mariner-js';
+import { ANGLES } from './cameraState';
 import { fitCamera } from './fitCamera';
 
 const box = (at: { x: number; y: number }, size: { width: number; depth: number; height: number }): MapNode => ({
@@ -51,17 +52,28 @@ describe('fitCamera', () => {
     // 20 x 10 units is 160 x 80 px. How tall the object is makes no difference.
     const wide = box({ x: 5, y: 5 }, { width: 20, depth: 10, height: 30 });
 
-    const camera = fitCamera(mapOf(wide), { width: 1000, height: 160 + 80 }, 'top');
+    const camera = fitCamera(mapOf(wide), { width: 1000, height: 160 + 80 }, ANGLES.top);
     expect(camera).toMatchObject({ yaw: -45, pitch: 90 });
     expect(camera.zoom).toBeCloseTo(2, 3);
     expect(camera.panX).toBeCloseTo(0);
     expect(camera.panY).toBeCloseTo(0);
-    expect(fitCamera(mapOf(wide), { width: 160 + 80, height: 1000 }, 'top').zoom).toBeCloseTo(1, 3);
+    expect(fitCamera(mapOf(wide), { width: 160 + 80, height: 1000 }, ANGLES.top).zoom).toBeCloseTo(1, 3);
+  });
+
+  it.each([0, 90, 180, 270])('has the whole diagram in the middle when it is turned to %i°', (yaw) => {
+    // Seen from the side it is turned to, a flat square off the middle takes up as much room as from any other.
+    const flat = box({ x: 5, y: 9 }, { width: 10, depth: 10, height: 0 });
+    const camera = fitCamera(mapOf(flat), { width: 10 * Math.SQRT2 * 8 + 80, height: 1000 }, { yaw });
+
+    expect(camera.yaw).toBe(yaw);
+    expect(camera.zoom).toBeCloseTo(1, 3);
+    expect(camera.panX).toBeCloseTo(0);
+    expect(camera.panY).toBeCloseTo(0);
   });
 
   it('leaves the room for live values at the bottom in the view from above too', () => {
     const live = { ...square, live: { cpu: { value: '1' } } };
-    const camera = fitCamera(mapOf(live), { width: 1000, height: 80 + 80 + 16 }, 'top');
+    const camera = fitCamera(mapOf(live), { width: 1000, height: 80 + 80 + 16 }, ANGLES.top);
 
     expect(camera.zoom).toBeCloseTo(1, 3);
     expect(camera.panY * 8).toBeCloseTo(8);

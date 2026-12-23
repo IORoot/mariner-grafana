@@ -13,6 +13,10 @@ interface Props {
   /** The angle the camera looks from, if it is one of these. */
   angle?: Angle;
   onAngle: (angle: Angle) => void;
+  onRotate: () => void;
+  /** Whether the objects are tipped to face up, which they only can be from above. */
+  flipped: boolean;
+  onFlip: (flipped: boolean) => void;
   /** Whether the camera is away from where `onReset` puts it. */
   modified: boolean;
   onSave: () => void;
@@ -21,7 +25,18 @@ interface Props {
   onShowLabels: (show: boolean) => void;
 }
 
-export const PanelToolbar = ({ angle, onAngle, modified, onSave, onReset, showLabels, onShowLabels }: Props) => {
+export const PanelToolbar = ({
+  angle,
+  onAngle,
+  onRotate,
+  flipped,
+  onFlip,
+  modified,
+  onSave,
+  onReset,
+  showLabels,
+  onShowLabels,
+}: Props) => {
   const styles = useStyles2(getStyles);
   // A panel can only change its options in this tab. Keeping them is up to the user.
   const [remindToSave, setRemindToSave] = useState(false);
@@ -34,7 +49,24 @@ export const PanelToolbar = ({ angle, onAngle, modified, onSave, onReset, showLa
   return (
     <div className={styles.bar}>
       <div className={styles.toolbar}>
-        <RadioButtonGroup aria-label="Viewing angle" size="sm" options={ANGLES} value={angle} onChange={onAngle} />
+        {/* `onClick`, so that the angle already on can be selected again to undo turning. */}
+        <RadioButtonGroup aria-label="Viewing angle" size="sm" options={ANGLES} value={angle} onClick={onAngle} />
+        {angle === 'iso' && (
+          <Button size="sm" variant="secondary" title="Turn the diagram 90°" onClick={onRotate}>
+            Rotate
+          </Button>
+        )}
+        {angle === 'top' && (
+          <Button
+            size="sm"
+            variant={flipped ? 'primary' : 'secondary'}
+            title="Tip the objects so that their fronts face up"
+            aria-pressed={flipped}
+            onClick={() => onFlip(!flipped)}
+          >
+            Flip
+          </Button>
+        )}
       </div>
       <div className={styles.corner}>
         <div className={styles.toolbar}>

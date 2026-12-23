@@ -1,5 +1,5 @@
 import { type Camera, type MarinerMap } from 'mariner-js';
-import { ANGLES, PX_PER_UNIT, type Angle } from './cameraState';
+import { ANGLES, DEFAULT_PITCH, PX_PER_UNIT, type Facing } from './cameraState';
 
 /** Mariner's own lowest zoom. */
 const MIN_ZOOM = 0.1;
@@ -21,37 +21,29 @@ interface Spot {
   z: number;
 }
 
-/** Where a spot shows from each angle, in units right of and above the ground's origin, and the ground at such a place. */
-const PROJECTIONS: Record<
-  Angle,
-  {
-    across: (spot: Spot) => number;
-    up: (spot: Spot) => number;
-    ground: (across: number, up: number) => { x: number; y: number };
-  }
-> = {
-  iso: {
-    across: ({ x, y }) => (x - y) / Math.SQRT2,
-    up: ({ x, y, z }) => (2 * z - x - y) / Math.sqrt(6),
-    ground: (across, up) => {
-      const [difference, sum] = [across * Math.SQRT2, -up * Math.sqrt(6)];
-      return { x: (sum + difference) / 2, y: (sum - difference) / 2 };
+/** Where a spot shows, in units right of and above the ground's origin, and the ground at such a place. */
+const projection = ({ yaw, pitch = DEFAULT_PITCH }: Facing) => {
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+  // Mariner counts yaw from halfway between the axes.
+  const [turn, tilt] = [radians(45 + yaw), radians(pitch)];
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return {
+    across: ({ x, y }: Spot) => x * cos - y * sin,
+    up: ({ x, y, z }: Spot) => z * Math.cos(tilt) - (x * sin + y * cos) * Math.sin(tilt),
+    ground: (across: number, up: number) => {
+      const towards = -up / Math.sin(tilt);
+      return { x: across * cos + towards * sin, y: towards * cos - across * sin };
     },
-  },
-  top: {
-    across: ({ x }) => x,
-    up: ({ y }) => -y,
-    ground: (across, up) => ({ x: across, y: -up }),
-  },
+  };
 };
 
 /** The camera that shows the whole diagram, with the live values on it, in a panel of this many px. */
 export const fitCamera = (
   { nodes }: MarinerMap,
   panel: { width: number; height: number },
-  angle: Angle = 'iso'
+  { yaw, pitch }: Facing = ANGLES.iso
 ): Camera => {
-  const project = PROJECTIONS[angle];
+  const project = projection({ yaw, pitch });
   const corners = nodes.flatMap(({ position: { x, y, z }, size: { width, depth, height } }) =>
     [x, x + width].flatMap((cx) =>
       [y, y + depth].flatMap((cy) => [z, z + height].map((cz) => ({ x: cx, y: cy, z: cz })))
@@ -74,6 +66,7 @@ export const fitCamera = (
     panX: aim.x - range(corners.map(({ x }) => x)).middle,
     panY: aim.y - range(corners.map(({ y }) => y)).middle,
     zoom,
-    ...ANGLES[angle],
+    yaw,
+    ...(pitch !== undefined && { pitch }),
   };
 };

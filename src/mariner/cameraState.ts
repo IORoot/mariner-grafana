@@ -12,7 +12,7 @@ export interface CameraState {
 }
 
 /** Mariner's own tilt when a camera has no pitch: the isometric angle, in degrees. */
-const DEFAULT_PITCH = (Math.atan(Math.SQRT1_2) * 180) / Math.PI;
+export const DEFAULT_PITCH = (Math.atan(Math.SQRT1_2) * 180) / Math.PI;
 /** Mariner draws one map unit as this many px at zoom 1. */
 export const PX_PER_UNIT = 8;
 
@@ -51,6 +51,9 @@ export const sameCamera = (one: Camera, other: Camera): boolean => {
 export const ANGLES = { iso: { yaw: 0 }, top: { yaw: -45, pitch: 90 } } as const;
 export type Angle = keyof typeof ANGLES;
 
+/** Which way a camera looks, apart from where it is. */
+export type Facing = Pick<Camera, 'yaw' | 'pitch'>;
+
 /** The same spot at the same zoom, seen from another angle. */
 export const seenFrom = (angle: Angle, { panX, panY, zoom }: Camera): Camera => ({
   panX,
@@ -59,9 +62,12 @@ export const seenFrom = (angle: Angle, { panX, panY, zoom }: Camera): Camera => 
   ...ANGLES[angle],
 });
 
-/** Which of the angles a camera looks from, or undefined if it is another one. */
+/** Which of the angles a camera looks from, however far it is turned, or undefined if it is another one. */
 export const angleOf = (camera: Camera): Angle | undefined =>
-  (['iso', 'top'] as const).find((angle) => sameCamera(seenFrom(angle, camera), camera));
+  (['iso', 'top'] as const).find((angle) => sameCamera({ ...seenFrom(angle, camera), yaw: camera.yaw }, camera));
+
+/** The way a camera faces after another quarter turn, in the direction Mariner's own app turns. */
+export const quarterTurn = (yaw: number): number => (((yaw + 90) % 360) + 360) % 360;
 
 /** The state on load, and after a reset. */
 export const atHome = (home: Camera): CameraState => ({ home });

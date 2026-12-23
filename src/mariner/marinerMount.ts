@@ -9,16 +9,19 @@ import {
 } from 'mariner-js';
 import { type LiveState } from '../mapping/liveState';
 import {
+  ANGLES,
   angleOf,
   atHome,
   currentCamera,
   isModified,
   moveTo,
+  quarterTurn,
   sameCamera,
   seenFrom,
   withHome,
   type Angle,
   type CameraState,
+  type Facing,
   type SavedCamera,
 } from './cameraState';
 import { fitCamera } from './fitCamera';
@@ -39,8 +42,10 @@ export interface MountState {
   readonly error?: Error;
   /** Whether the user has moved the camera away from where `resetCamera` puts it. */
   readonly modified?: boolean;
-  /** The angle the camera looks from. Absent if it is not one of the two with a name. */
+  /** The angle the camera looks from, however far it is turned. Absent if it is not one of the two with a name. */
   readonly angle?: Angle;
+  /** Whether the objects are tipped to face up. */
+  readonly flipped?: boolean;
 }
 
 /** How to draw a source, apart from what it says itself. */
@@ -63,6 +68,10 @@ export interface MarinerMount {
   resized(): void;
   /** Looks from this angle: at the whole diagram if it was all in view before, or else at the same spot. */
   setAngle(angle: Angle): void;
+  /** Turns a quarter further: the whole diagram if it was all in view before, or else around the same spot. */
+  rotate(): void;
+  /** Tips the objects to face up, or back. Only works from above, and ends when the camera leaves there. */
+  setFlipped(flipped: boolean): void;
   /** Undoes the user's own camera moves. */
   resetCamera(): void;
   /** Where the camera is now, or undefined while nothing is drawn. */
@@ -91,8 +100,8 @@ const ignorePageKeys = (host: HTMLElement) => {
 
 /**
  * `container` needs a size and to be positioned, and nothing else may put children in it.
- * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified` or `angle`
- * changes.
+ * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified`, `angle`
+ * or `flipped` changes.
  * `onClick` is told the id of each object or link that is clicked, and whether Cmd or Ctrl was held. A drag is no click.
  */
 export const createMarinerMount = (
@@ -109,6 +118,8 @@ export const createMarinerMount = (
   let saved: SavedCamera | undefined;
   /** Kept from one drawing to the next, so that an edit, renderer or theme change does not lose where the user is. */
   let camera: CameraState | undefined;
+  /** Kept from one drawing to the next too. */
+  let flipped = false;
   let state: MountState = {};
 
   const publish = (next: MountState) => {
@@ -116,11 +127,11 @@ export const createMarinerMount = (
     onChange(state);
   };
 
-  const fit = (map: MarinerMap, angle?: Angle): Camera =>
+  const fit = (map: MarinerMap, facing?: Facing): Camera =>
     fitCamera(
       live ? withLive(map, live) : map,
       { width: container.clientWidth, height: container.clientHeight },
-      angle
+      facing
     );
 
   const homeFor = (map: MarinerMap): Camera => saved ?? map.header?.camera ?? fit(map);
@@ -128,14 +139,31 @@ export const createMarinerMount = (
   const track = (next: CameraState) => {
     camera = next;
     const [modified, angle] = [isModified(next), angleOf(currentCamera(next))];
-    if (modified !== state.modified || angle !== state.angle) {
-      publish({ ...state, modified, angle });
+    if (flipped && angle !== 'top') {
+      flipped = false;
+      // Mariner does this itself when it is given a camera, but not when the mouse tilts it.
+      if (shown?.view.getViewState().flipped) {
+        shown.view.setFlipped(false);
+      }
+    }
+    if (modified !== state.modified || angle !== state.angle || flipped !== state.flipped) {
+      publish({ ...state, modified, angle, flipped });
     }
   };
 
   const show = (next: CameraState) => {
     shown?.view.setCamera(currentCamera(next));
     track(next);
+  };
+
+  /** Looks another way: at the whole diagram if it was all in view before, or else as `keepingSpot` does. */
+  const face = (facing: Facing, keepingSpot: (now: Camera) => Camera) => {
+    if (!shown || !camera) {
+      return;
+    }
+    const now = currentCamera(camera);
+    const isFitted = sameCamera(now, fit(shown.map, now));
+    show(moveTo(camera, isFitted ? fit(shown.map, facing) : keepingSpot(now)));
   };
 
   const updateHome = () => {
@@ -183,6 +211,9 @@ export const createMarinerMount = (
       const home = homeFor(map);
       camera = camera ? withHome(camera, home) : atHome(home);
       view.setCamera(currentCamera(camera));
+      if (flipped) {
+        view.setFlipped(true);
+      }
       view.on('camera', (moved) => camera && track(moveTo(camera, moved)));
       // Mariner highlights what is clicked or boxed in, which means nothing here. This also keeps its panels closed.
       view.on('select', (refs) => refs.length > 0 && view.setSelection(null));
@@ -207,7 +238,7 @@ export const createMarinerMount = (
       removeShown();
       shown = { host, view, map };
       host.style.visibility = '';
-      publish({ drawn: shown, modified: isModified(camera), angle: angleOf(currentCamera(camera)) });
+      publish({ drawn: shown, modified: isModified(camera), angle: angleOf(currentCamera(camera)), flipped });
     } catch (error) {
       host.remove();
       if (latest === request) {
@@ -241,13 +272,21 @@ export const createMarinerMount = (
     },
     resized: updateHome,
     setAngle(angle) {
-      if (!shown || !camera) {
-        return;
+      face(ANGLES[angle], (now) => seenFrom(angle, now));
+    },
+    rotate() {
+      if (camera) {
+        const { yaw, pitch } = currentCamera(camera);
+        const turned = quarterTurn(yaw);
+        face({ yaw: turned, pitch }, (now) => ({ ...now, yaw: turned }));
       }
-      const { map } = shown;
-      const now = currentCamera(camera);
-      const isFitted = sameCamera(now, fit(map, 'iso')) || sameCamera(now, fit(map, 'top'));
-      show(moveTo(camera, isFitted ? fit(map, angle) : seenFrom(angle, now)));
+    },
+    setFlipped(next) {
+      if (shown && camera && angleOf(currentCamera(camera)) === 'top' && next !== flipped) {
+        flipped = next;
+        shown.view.setFlipped(flipped);
+        publish({ ...state, flipped });
+      }
     },
     resetCamera() {
       if (camera) {

@@ -30,7 +30,7 @@ export const MarinerPanel = ({
   const colour = toHex(transparent ? canvas : primary);
   const diagram = useRef<HTMLDivElement>(null);
   const mount = useRef<MarinerMount | null>(null);
-  const [{ drawn, error, modified = false, angle }, setState] = useState<MountState>({});
+  const [{ drawn, error, modified = false, angle, flipped = false }, setState] = useState<MountState>({});
 
   const openLinkOf = (id: string, held: boolean) => {
     const link = links.find(({ objectId }) => objectId === id);
@@ -121,6 +121,9 @@ export const MarinerPanel = ({
         <PanelToolbar
           angle={angle}
           onAngle={(next) => mount.current?.setAngle(next)}
+          onRotate={() => mount.current?.rotate()}
+          flipped={flipped}
+          onFlip={(next) => mount.current?.setFlipped(next)}
           modified={modified}
           onSave={saveView}
           onReset={() => mount.current?.resetCamera()}

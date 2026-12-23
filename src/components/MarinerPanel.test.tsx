@@ -85,7 +85,12 @@ beforeEach(() => {
           )
         );
       };
-      return { dispose, setCamera, on, setMap } as unknown as View;
+      let flipped = false;
+      const setFlipped = (next: boolean) => {
+        flipped = next;
+      };
+      const getViewState = () => ({ collapsed: [], flipped });
+      return { dispose, setCamera, on, setMap, setFlipped, getViewState } as unknown as View;
     });
 });
 
@@ -209,6 +214,24 @@ describe('the camera toolbar', () => {
 
     fireEvent.click(iso);
     expect(camera).toEqual({ panX: -9, panY: 1, zoom: 7, yaw: 0 });
+  });
+
+  it('offers to rotate from the isometric angle, and to flip from above', async () => {
+    render(panel('server web'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rotate' }));
+    expect(camera).toMatchObject({ yaw: 90 });
+    expect(screen.getByRole('radio', { name: 'Iso' })).toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Flip' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Iso' }));
+    expect(camera).toMatchObject({ yaw: 0 });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Top' }));
+    expect(screen.queryByRole('button', { name: 'Rotate' })).not.toBeInTheDocument();
+    const flip = () => screen.getByRole('button', { name: 'Flip' });
+    expect(flip()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(flip());
+    expect(flip()).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('saves the camera in the options, and says that the dashboard must be saved too', async () => {

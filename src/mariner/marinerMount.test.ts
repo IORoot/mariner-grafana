@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 import { render, type Camera, type ElementRef, type LiveBatch, type MarinerMap, type View } from 'mariner-js';
-import { createMarinerMount, type MountState } from './marinerMount';
+import { createMarinerMount, type MarinerMount, type MountState } from './marinerMount';
 
 // Drawing needs WebGL, which jsdom does not have. Parsing is Mariner's own.
 jest.mock('mariner-js', () => ({ ...jest.requireActual('mariner-js'), render: jest.fn() }));
@@ -30,6 +30,8 @@ interface Drawing {
   collapsed: string[];
   /** What Mariner has highlighted. */
   selected: () => readonly ElementRef[];
+  /** Whether Mariner shows the objects tipped to face up. */
+  flipped: () => boolean;
   succeed: () => Promise<void>;
   fail: () => Promise<void>;
 }
@@ -69,6 +71,7 @@ beforeEach(() => {
         let map: MarinerMap | undefined;
         let redraws = 0;
         const collapsed: string[] = [];
+        let flipped = false;
         const view = {
           setMap: (next: MarinerMap) => {
             map = next;
@@ -78,8 +81,12 @@ beforeEach(() => {
           // Like Mariner's own, this does not raise the camera event.
           setCamera: (next: Camera) => {
             camera = next;
+            flipped &&= next.pitch === 90;
           },
-          getViewState: () => ({ collapsed }),
+          setFlipped: (next: boolean) => {
+            flipped = next && camera?.pitch === 90;
+          },
+          getViewState: () => ({ collapsed, flipped }),
           setSelection: (ref: ElementRef | null) => select(ref ? [ref] : []),
           on: (event: string, listener: (payload: unknown) => void) => {
             listeners[event] = listener;
@@ -120,6 +127,7 @@ beforeEach(() => {
           element,
           collapsed,
           selected: () => selection,
+          flipped: () => flipped,
           succeed: () => finish(`drawn: ${source}`, view as unknown as View),
           fail: () => finish(`cannot draw: ${source}`),
         });
@@ -351,7 +359,7 @@ describe('the camera', () => {
     shown.drag({ ...moved, zoom: 6 });
     shown.drag(moved);
     expect(states).toHaveLength(2);
-    expect(states[1]).toEqual({ ...states[0], modified: true });
+    expect(states[1]).toEqual({ ...states[0], modified: true, angle: 'iso' });
     expect(mount.camera()).toEqual(moved);
 
     mount.resetCamera();
@@ -433,13 +441,71 @@ describe('the camera', () => {
     expect(shown.camera()).toEqual({ panX: 3, panY: 4, zoom: 2, yaw: 0 });
   });
 
+  it('comes back to where it was after four quarter turns, and stays isometric on the way', async () => {
+    resizeTo(800, 400);
+    const { mount, shown } = await drawn('server web\nserver db\nweb --> db');
+    const fitted = shown.camera();
+
+    for (const yaw of [90, 180, 270]) {
+      mount.rotate();
+      expect(shown.camera()).toMatchObject({ yaw });
+      expect(states.at(-1)).toMatchObject({ angle: 'iso', modified: true });
+    }
+    mount.rotate();
+    expect(shown.camera()).toEqual(fitted);
+    expect(states.at(-1)).toMatchObject({ angle: 'iso', modified: false });
+  });
+
+  it('turns around the same spot after the user has moved', async () => {
+    const { mount, shown } = await drawn('server web');
+    shown.drag({ panX: 3, panY: 4, zoom: 2, yaw: -100 });
+    mount.rotate();
+    expect(shown.camera()).toEqual({ panX: 3, panY: 4, zoom: 2, yaw: 350 });
+  });
+
+  it('flips the objects only from above, and keeps that when the source changes', async () => {
+    const { mount, shown } = await drawn('server web');
+    mount.setFlipped(true);
+    expect(shown.flipped()).toBe(false);
+
+    mount.setAngle('top');
+    mount.setFlipped(true);
+    expect(shown.flipped()).toBe(true);
+    expect(states.at(-1)).toMatchObject({ angle: 'top', flipped: true });
+
+    mount.setSource('server db');
+    const next = await drawing(1);
+    await next.succeed();
+    expect(next.flipped()).toBe(true);
+    expect(states.at(-1)).toMatchObject({ flipped: true });
+
+    mount.setFlipped(false);
+    expect(next.flipped()).toBe(false);
+    expect(states.at(-1)).toMatchObject({ flipped: false });
+  });
+
+  it.each([
+    ['the angle changes', (mount: MarinerMount) => mount.setAngle('iso')],
+    ['the mouse tilts it', (_: MarinerMount, shown: Drawing) => shown.drag({ ...shown.camera()!, pitch: 70 })],
+  ])('puts flipped objects back when %s', async (_, leave) => {
+    const { mount, shown } = await drawn('server web');
+    mount.setAngle('top');
+    mount.setFlipped(true);
+    leave(mount, shown);
+
+    expect(shown.flipped()).toBe(false);
+    expect(states.at(-1)).toMatchObject({ flipped: false });
+    mount.setAngle('top');
+    expect(shown.flipped()).toBe(false);
+  });
+
   it('keeps an error on show while the camera moves', async () => {
     const { mount, shown } = await drawn('server web');
     mount.setSource('nonsense');
     await waitFor(() => expect(states).toHaveLength(2));
     shown.drag(moved);
 
-    expect(states[2]).toEqual({ ...states[1], modified: true, angle: undefined });
+    expect(states[2]).toEqual({ ...states[1], modified: true });
     expect(states[2].error).toBeDefined();
   });
 
