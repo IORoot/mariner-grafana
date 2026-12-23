@@ -21,25 +21,25 @@ npm run build
 docker compose -f examples/tutorial/docker-compose.yaml up -d
 ```
 
-This starts Grafana at <http://localhost:3000> with the plugin and some demo servers to monitor. Then follow [Getting started](https://github.com/IORoot/mariner-grafana/blob/docs/getting-started.md) to build your first live map.
+This starts Grafana at <http://localhost:3000> with the plugin and some demo servers to monitor. Then follow [Getting started](https://ioroot.github.io/mariner-grafana/getting-started) to build your first live map.
 
 ## Documentation
 
-| Page                                                                                      | What it covers                                         |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [Getting started](https://github.com/IORoot/mariner-grafana/blob/docs/getting-started.md) | A full tutorial, from an empty dashboard to a live map |
-| [Install](https://github.com/IORoot/mariner-grafana/blob/docs/install.md)                 | Add the plugin to your own Grafana, and update it      |
-| [Use live data](https://github.com/IORoot/mariner-grafana/blob/docs/live-data.md)         | Connect objects to Prometheus, Loki and other sources  |
-| [Panel options](https://github.com/IORoot/mariner-grafana/blob/docs/options.md)           | Every setting, button and mouse control                |
-| [Troubleshooting](https://github.com/IORoot/mariner-grafana/blob/docs/troubleshooting.md) | What to check when something is not right              |
+| Page                                                                        | What it covers                                         |
+| --------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [Getting started](https://ioroot.github.io/mariner-grafana/getting-started) | A full tutorial, from an empty dashboard to a live map |
+| [Install](https://ioroot.github.io/mariner-grafana/install)                 | Add the plugin to your own Grafana, and update it      |
+| [Use live data](https://ioroot.github.io/mariner-grafana/live-data)         | Connect objects to Prometheus, Loki and other sources  |
+| [Panel options](https://ioroot.github.io/mariner-grafana/options)           | Every setting, button and mouse control                |
+| [Troubleshooting](https://ioroot.github.io/mariner-grafana/troubleshooting) | What to check when something is not right              |
 
-The documentation has its own branch, [`docs`](https://github.com/IORoot/mariner-grafana/tree/docs), and is updated separately from the plugin.
+The [documentation site](https://ioroot.github.io/mariner-grafana/) is built from the [`docs`](https://github.com/IORoot/mariner-grafana/tree/docs) branch and is updated separately from the plugin.
 
 The map's text format is Mariner's own. See the [Mariner syntax guide](https://ioroot.github.io/mariner-docs/syntax/).
 
 ## Requirements
 
-Grafana 12.0.0 or later. The plugin is not signed or in the Grafana catalogue yet, so your Grafana has to [allow it](https://github.com/IORoot/mariner-grafana/blob/docs/install.md#allow-the-plugin).
+Grafana 12.0.0 or later. The plugin is not signed or in the Grafana catalogue yet, so your Grafana has to [allow it](https://ioroot.github.io/mariner-grafana/install#allow-the-plugin).
 
 ## Development
 
