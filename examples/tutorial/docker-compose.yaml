@@ -1,0 +1,39 @@
+# The stack for docs/getting-started.md. Build the plugin first: it is read from dist/.
+name: mariner-tutorial
+
+services:
+  demo-servers:
+    image: python:3.13-alpine
+    command: ['python', '-u', '/app/demo_servers.py']
+    init: true
+    volumes:
+      - ./demo_servers.py:/app/demo_servers.py:ro
+    ports:
+      - '127.0.0.1:8088:8000'
+
+  prometheus:
+    image: prom/prometheus:v3.0.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - demo-servers
+
+  grafana:
+    image: grafana/grafana:12.4.18
+    environment:
+      # No login, for this tutorial only.
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: ioroot-mariner-panel
+    volumes:
+      - ../../dist:/var/lib/grafana/plugins/ioroot-mariner-panel:ro
+      - ./datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      - prometheus
+
+volumes:
+  # Keeps your dashboard when the stack is stopped.
+  grafana-data:
