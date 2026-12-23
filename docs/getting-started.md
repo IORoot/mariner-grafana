@@ -123,8 +123,9 @@ Clicking the database now opens Grafana's Explore page. In your own dashboards, 
 
 1. At the top right, select **Save dashboard**. Name it `Shop` and save.
 2. Select **Back to dashboard**.
-3. Select **Edit**, drag the panel's bottom right corner until it is as wide as the page, and save the dashboard again. Labels that do not fit are hidden, so a map needs some room.
+3. Drag the panel's bottom right corner until it is as wide as the page. Labels that do not fit are hidden, so a map needs some room.
 4. At the top right, open the menu next to **Refresh** and choose **5s**.
+5. Select **Save dashboard** again, then **Exit edit**.
 
 The numbers now move by themselves.
 

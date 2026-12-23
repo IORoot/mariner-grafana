@@ -73,5 +73,6 @@ With no saved view, the panel opens at the `camera` in the [diagram's header](ht
 | Drag | Moves the map |
 | Scroll | Zooms |
 | Right-drag, or Cmd+drag | Turns and tilts the map |
+| Rest on an object | Shows its kind, id and connections |
 | Click an object or its label | Opens its data link |
 | Double-click an area | Closes it into one block, or opens it again |
