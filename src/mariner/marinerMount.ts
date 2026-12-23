@@ -1,4 +1,5 @@
-import { parse, render, type MarinerMap, type View } from 'mariner-js';
+import { parse, render, type Camera, type MarinerMap, type View } from 'mariner-js';
+import { atHome, currentCamera, isModified, moveTo, withHome, type CameraState, type SavedCamera } from './cameraState';
 import { fitCamera } from './fitCamera';
 
 /** A diagram that is on screen. */
@@ -13,19 +14,47 @@ export interface MountState {
   readonly drawn?: Drawn;
   /** Why the latest source could not be drawn. A `ParseError`, with a line and column, if it did not parse. */
   readonly error?: Error;
+  /** Whether the user has moved the camera away from where `resetCamera` puts it. */
+  readonly modified?: boolean;
 }
 
 /** The one place that creates and disposes Mariner views. */
 export interface MarinerMount {
   /** Draws this source in place of the last one, which stays on screen until the new one is ready. */
   setSource(source: string): void;
+  /** The camera to open at and reset to. Without one that is the diagram header's, or else the one that fits. */
+  setSavedCamera(camera: SavedCamera | undefined): void;
+  /** Tells the mount that the container has another size. */
+  resized(): void;
+  /** Undoes the user's own camera moves. */
+  resetCamera(): void;
+  /** Where the camera is now, or undefined while nothing is drawn. */
+  camera(): Camera | undefined;
   /** Takes everything off the container, including a drawing that is still being made. */
   dispose(): void;
 }
 
 /**
+ * Mariner toggles a performance meter on any P pressed on the page, with no option to turn that off, and P starts
+ * some of Grafana's own shortcuts. Mariner finds the page through its host, so this gives it one that ignores key
+ * listeners. Nothing outside the host is affected.
+ */
+const ignorePageKeys = (host: HTMLElement) => {
+  const page = new Proxy(host.ownerDocument, {
+    get(target, name) {
+      const value = Reflect.get(target, name, target);
+      if (name === 'addEventListener') {
+        return (type: string, ...rest: [EventListener]) => type !== 'keydown' && target.addEventListener(type, ...rest);
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(host, 'ownerDocument', { value: page });
+};
+
+/**
  * `container` needs a size and to be positioned, and nothing else may put children in it.
- * `onChange` is told how each source turned out, except those overtaken by a later one.
+ * `onChange` is told how each source turned out, except those overtaken by a later one, and when `modified` changes.
  */
 export const createMarinerMount = (
   container: HTMLElement,
@@ -34,6 +63,36 @@ export const createMarinerMount = (
   let shown: (Drawn & { readonly host: HTMLElement }) | undefined;
   /** Stands for the latest source asked for. Work that finds it changed is late, and throws itself away. */
   let latest = {};
+  let saved: SavedCamera | undefined;
+  /** Kept from one source to the next, so that an edit does not lose where the user is. */
+  let camera: CameraState | undefined;
+  let state: MountState = {};
+
+  const publish = (next: MountState) => {
+    state = next;
+    onChange(state);
+  };
+
+  const homeFor = (map: MarinerMap): Camera =>
+    saved ?? map.header?.camera ?? fitCamera(map, { width: container.clientWidth, height: container.clientHeight });
+
+  const track = (next: CameraState) => {
+    camera = next;
+    if (isModified(next) !== state.modified) {
+      publish({ ...state, modified: isModified(next) });
+    }
+  };
+
+  const show = (next: CameraState) => {
+    shown?.view.setCamera(currentCamera(next));
+    track(next);
+  };
+
+  const updateHome = () => {
+    if (shown && camera) {
+      show(withHome(camera, homeFor(shown.map)));
+    }
+  };
 
   const removeShown = () => {
     shown?.view.dispose();
@@ -47,6 +106,7 @@ export const createMarinerMount = (
     const host = document.createElement('div');
     // Hidden, not detached: Mariner needs an element with a size.
     host.style.cssText = 'position:absolute;inset:0;visibility:hidden';
+    ignorePageKeys(host);
 
     try {
       // `render` parses too, but only `parse` says where a mistake is.
@@ -67,17 +127,18 @@ export const createMarinerMount = (
         throw new Error(host.textContent || 'Mariner could not draw the diagram');
       }
 
-      if (!map.header?.camera) {
-        view.setCamera(fitCamera(map, { width: host.clientWidth, height: host.clientHeight }));
-      }
+      const home = homeFor(map);
+      camera = camera ? withHome(camera, home) : atHome(home);
+      view.setCamera(currentCamera(camera));
+      view.on('camera', (moved) => camera && track(moveTo(camera, moved)));
       removeShown();
       shown = { host, view, map };
       host.style.visibility = '';
-      onChange({ drawn: shown });
+      publish({ drawn: shown, modified: isModified(camera) });
     } catch (error) {
       host.remove();
       if (latest === request) {
-        onChange({ drawn: shown, error: error instanceof Error ? error : new Error(String(error)) });
+        publish({ ...state, error: error instanceof Error ? error : new Error(String(error)) });
       }
     }
   };
@@ -86,6 +147,17 @@ export const createMarinerMount = (
     setSource(source) {
       void draw(source);
     },
+    setSavedCamera(next) {
+      saved = next;
+      updateHome();
+    },
+    resized: updateHome,
+    resetCamera() {
+      if (camera) {
+        show(atHome(camera.home));
+      }
+    },
+    camera: () => camera && currentCamera(camera),
     dispose() {
       latest = {};
       // A drawing that is still being made has a host here, but no view to dispose yet.
