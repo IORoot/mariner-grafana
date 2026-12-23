@@ -1,4 +1,4 @@
-# The stack for docs/getting-started.md. Build the plugin first: it is read from dist/.
+# The stack for the Getting started tutorial. Build the plugin first: it is read from dist/.
 name: mariner-tutorial
 
 services:
