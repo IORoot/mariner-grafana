@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { render, type View } from 'mariner-js';
+import { render, type Camera, type View } from 'mariner-js';
 import { createMarinerMount, type MountState } from './marinerMount';
 
 // Drawing needs WebGL, which jsdom does not have. Parsing is Mariner's own.
@@ -10,7 +10,11 @@ interface Drawing {
   source: string;
   /** The renderer it was told to use, if not the diagram's own. */
   renderer?: string;
-  view: { dispose: jest.Mock; setCamera: jest.Mock; getViewState: jest.Mock };
+  view: { dispose: jest.Mock; setCamera: (camera: Camera) => void };
+  /** Where Mariner's camera is. Undefined until something sets it. */
+  camera: () => Camera | undefined;
+  /** Moves the camera as the user's mouse does. */
+  drag: (camera: Camera) => void;
   succeed: () => Promise<void>;
   fail: () => Promise<void>;
 }
@@ -36,7 +40,20 @@ beforeEach(() => {
   jest.mocked(render).mockImplementation(
     (source, element, options) =>
       new Promise((resolve) => {
-        const view = { dispose: jest.fn(), setCamera: jest.fn(), getViewState: jest.fn() };
+        let camera: Camera | undefined;
+        let listener = (_: Camera) => {};
+        const view = {
+          dispose: jest.fn(),
+          // Like Mariner's own, this does not raise the camera event.
+          setCamera: (next: Camera) => {
+            camera = next;
+          },
+          on: (event: string, listen: (camera: Camera) => void) => {
+            if (event === 'camera') {
+              listener = listen;
+            }
+          },
+        };
         const finish = (text: string, result?: View) => {
           element.append(text);
           resolve(result);
@@ -46,6 +63,11 @@ beforeEach(() => {
           source,
           renderer: options?.renderer,
           view,
+          camera: () => camera,
+          drag: (next) => {
+            camera = next;
+            listener(next);
+          },
           succeed: () => finish(`drawn: ${source}`, view as unknown as View),
           fail: () => finish(`cannot draw: ${source}`),
         });
@@ -172,20 +194,23 @@ describe('createMarinerMount', () => {
     expect(states[2].error).toBeUndefined();
   });
 
-  it('fits the diagram to the container', async () => {
+  it("does not let Mariner listen for keys on the page, where its shortcut would clash with Grafana's", async () => {
+    const [marinerKeys, otherKeys, marinerClicks] = [jest.fn(), jest.fn(), jest.fn()];
     createMount().setSource('server web');
-    const { succeed, view } = await drawing(0);
-    await succeed();
+    await drawing(0);
+    const page = container.firstElementChild!.ownerDocument;
+    page.addEventListener('keydown', marinerKeys);
+    page.addEventListener('click', marinerClicks);
+    document.addEventListener('keydown', otherKeys);
 
-    expect(view.setCamera).toHaveBeenCalledTimes(1);
-  });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', bubbles: true }));
+    document.body.click();
 
-  it("leaves the camera alone when the diagram's header sets one", async () => {
-    createMount().setSource('%%{ camera: 0,0,2,0 }%%\nserver web');
-    const { succeed, view } = await drawing(0);
-    await succeed();
-
-    expect(view.setCamera).not.toHaveBeenCalled();
+    expect(marinerKeys).not.toHaveBeenCalled();
+    expect(otherKeys).toHaveBeenCalledTimes(1);
+    expect(marinerClicks).toHaveBeenCalledTimes(1);
+    expect(page.createElement('div')).toBeInstanceOf(HTMLDivElement);
+    document.removeEventListener('keydown', otherKeys);
   });
 
   it("draws with the diagram's own renderer unless told another", async () => {
@@ -203,19 +228,160 @@ describe('createMarinerMount', () => {
     mount.setSource('%%{ renderer: sketch }%%\nserver web');
     expect((await drawing(2)).renderer).toBeUndefined();
   });
+});
 
-  it('keeps the camera when only the renderer changes', async () => {
-    const moved = { panX: 5, panY: 6, zoom: 2, yaw: 30 };
+describe('the camera', () => {
+  const saved = { panX: 5, panY: 6, zoom: 3, yaw: 45, pitch: 50, roll: 0 };
+  const moved = { panX: -9, panY: 1, zoom: 7, yaw: 10 };
+  const header = { panX: 0, panY: 0, zoom: 2, yaw: 0 };
+  const HEADER_SOURCE = '%%{ camera: 0,0,2,0 }%%\nserver web';
+
+  const resizeTo = (width: number, height: number) => {
+    // jsdom has no layout.
+    Object.defineProperties(container, {
+      clientWidth: { value: width, configurable: true },
+      clientHeight: { value: height, configurable: true },
+    });
+  };
+
+  const drawn = async (source: string, camera?: typeof saved) => {
+    resizeTo(200, 200);
     const mount = createMount();
-    mount.setSource('server web');
-    const old = await drawing(0);
-    await old.succeed();
-    old.view.getViewState.mockReturnValue({ camera: moved });
+    mount.setSavedCamera(camera);
+    mount.setSource(source);
+    const shown = await drawing(0);
+    await shown.succeed();
+    return { mount, shown };
+  };
+  const modified = () => states[states.length - 1].modified;
 
-    mount.setSource('server web', { renderer: 'tech' });
+  it('opens at the saved camera, before the header', async () => {
+    const { shown } = await drawn(HEADER_SOURCE, saved);
+    expect(shown.camera()).toEqual(saved);
+    expect(modified()).toBe(false);
+  });
+
+  it("opens at the header's camera when none is saved, and stays there on a resize", async () => {
+    const { mount, shown } = await drawn(HEADER_SOURCE);
+    expect(shown.camera()).toMatchObject(header);
+
+    resizeTo(100, 100);
+    mount.resized();
+    expect(shown.camera()).toMatchObject(header);
+  });
+
+  it('fits the diagram when there is no other camera, and again on a resize', async () => {
+    const { mount, shown } = await drawn('server web');
+    const { zoom } = shown.camera()!;
+
+    resizeTo(100, 100);
+    mount.resized();
+    expect(shown.camera()!.zoom).toBeLessThan(zoom);
+    expect(modified()).toBe(false);
+  });
+
+  it.each([
+    ['saved', saved, undefined],
+    ['moved', undefined, moved],
+  ])('keeps a %s camera on a resize', async (_, camera, drag) => {
+    const { mount, shown } = await drawn('server web', camera);
+    if (drag) {
+      shown.drag(drag);
+    }
+
+    resizeTo(100, 100);
+    mount.resized();
+    expect(shown.camera()).toEqual(drag ?? camera);
+  });
+
+  it('says once that the user moved it, and resets to the saved camera', async () => {
+    const { mount, shown } = await drawn('server web', saved);
+    shown.drag({ ...moved, zoom: 6 });
+    shown.drag(moved);
+    expect(states).toHaveLength(2);
+    expect(states[1]).toEqual({ ...states[0], modified: true });
+    expect(mount.camera()).toEqual(moved);
+
+    mount.resetCamera();
+    expect(shown.camera()).toEqual(saved);
+    expect(modified()).toBe(false);
+  });
+
+  it('resets to the header or the fit when none is saved', async () => {
+    const { mount, shown } = await drawn(HEADER_SOURCE);
+    shown.drag(moved);
+    mount.resetCamera();
+    expect(shown.camera()).toMatchObject(header);
+
+    mount.setSource('server web');
+    const fitted = await drawing(1);
+    await fitted.succeed();
+    const fit = fitted.camera();
+    fitted.drag(moved);
+    resizeTo(100, 100);
+    mount.resized();
+    mount.resetCamera();
+    expect(fitted.camera()!.zoom).toBeLessThan(fit!.zoom);
+  });
+
+  it('is no longer modified once the moved camera is saved', async () => {
+    const { mount, shown } = await drawn('server web');
+    shown.drag(saved);
+    expect(modified()).toBe(true);
+
+    mount.setSavedCamera(saved);
+    expect(shown.camera()).toEqual(saved);
+    expect(modified()).toBe(false);
+  });
+
+  it('goes to a camera saved elsewhere, unless the user moved this one', async () => {
+    const { mount, shown } = await drawn('server web');
+    mount.setSavedCamera(saved);
+    expect(shown.camera()).toEqual(saved);
+
+    shown.drag(moved);
+    mount.setSavedCamera({ ...saved, zoom: 1 });
+    expect(shown.camera()).toEqual(moved);
+  });
+
+  it('keeps where the user is when the source changes, including moves made while it is drawn', async () => {
+    const { mount, shown } = await drawn('server web', saved);
+    mount.setSource(`${HEADER_SOURCE}\nserver db`);
+    const next = await drawing(1);
+    shown.drag(moved);
+    await next.succeed();
+
+    expect(next.camera()).toEqual(moved);
+    expect(modified()).toBe(true);
+  });
+
+  it('keeps an error on show while the camera moves', async () => {
+    const { mount, shown } = await drawn('server web');
+    mount.setSource('nonsense');
+    await waitFor(() => expect(states).toHaveLength(2));
+    shown.drag(moved);
+
+    expect(states[2]).toEqual({ ...states[1], modified: true });
+    expect(states[2].error).toBeDefined();
+  });
+
+  it.each([
+    ['saved', saved, undefined],
+    ['moved', saved, moved],
+    ['moved but never saved', undefined, moved],
+  ])('keeps a %s camera when only the renderer or background changes', async (_, camera, drag) => {
+    const { mount, shown } = await drawn(HEADER_SOURCE, camera);
+    if (drag) {
+      shown.drag(drag);
+    }
+
+    mount.setSource(HEADER_SOURCE, { renderer: 'tech', background: { colour: '#ffffff' } });
     const next = await drawing(1);
     await next.succeed();
 
-    expect(next.view.setCamera.mock.calls).toEqual([[moved]]);
+    expect(next.camera()).toEqual(drag ?? camera);
+    expect(modified()).toBe(drag !== undefined);
+    mount.resetCamera();
+    expect(next.camera()).toMatchObject(camera ?? header);
   });
 });
