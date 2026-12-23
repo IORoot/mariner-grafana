@@ -55,11 +55,26 @@ describe('MarinerPanel', () => {
     expect(dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('says what is wrong with a broken source, until it is fixed', async () => {
-    const { rerender } = render(panel('nonsense web'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unknown entity type "nonsense"');
+  it('says what is wrong with a broken source over the last diagram, until it is fixed', async () => {
+    const { container, rerender } = render(panel('server web'));
+    await waitFor(() => expect(container).toHaveTextContent('drawn: server web'));
 
-    rerender(panel('server web'));
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    rerender(panel('server web\nnonsense db'));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Line 2, column 1: Unknown entity type "nonsense"');
+    expect(alert).toHaveTextContent('This is the last diagram that could be drawn');
+    expect(container).toHaveTextContent('drawn: server web');
+
+    rerender(panel('server db'));
+    await waitFor(() => expect(container.textContent).toBe('drawn: server db'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says that there is no diagram when the first source is broken', async () => {
+    render(panel('nonsense web'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('There is no diagram to show');
+    expect(alert).toHaveTextContent('Line 1, column 1: Unknown entity type "nonsense"');
   });
 });
