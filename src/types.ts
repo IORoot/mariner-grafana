@@ -14,6 +14,8 @@ export interface MarinerOptions {
   links: ObjectLink[];
   /** Whether thresholds may colour objects at all. */
   thresholdColours: boolean;
+  /** Whether the diagram has its labels, which hold the live values too. */
+  showLabels: boolean;
   /** The view to open at. Without one that is the diagram header's, or else the one that fits the panel. */
   camera?: SavedCamera;
 }

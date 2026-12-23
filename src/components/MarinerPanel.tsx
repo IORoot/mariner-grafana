@@ -11,7 +11,7 @@ import { createMarinerMount, type MarinerMount, type MountState } from '../marin
 import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
 import { toHex } from '../toHex';
 import { type MarinerInstanceState, type MarinerOptions } from '../types';
-import { CameraToolbar } from './CameraToolbar';
+import { PanelToolbar } from './PanelToolbar';
 
 export const MarinerPanel = ({
   options,
@@ -23,7 +23,7 @@ export const MarinerPanel = ({
   transparent,
   replaceVariables,
 }: PanelProps<MarinerOptions>) => {
-  const { source, renderer, bindings, links, thresholdColours, camera } = options;
+  const { source, renderer, bindings, links, thresholdColours, showLabels, camera } = options;
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
   const { canvas, primary } = theme.colors.background;
@@ -116,8 +116,16 @@ export const MarinerPanel = ({
 
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="mariner-panel">
-      <div ref={diagram} className={styles.diagram} />
-      {drawn && <CameraToolbar modified={modified} onSave={saveView} onReset={() => mount.current?.resetCamera()} />}
+      <div ref={diagram} className={cx(styles.diagram, !showLabels && styles.noLabels)} />
+      {drawn && (
+        <PanelToolbar
+          modified={modified}
+          onSave={saveView}
+          onReset={() => mount.current?.resetCamera()}
+          showLabels={showLabels}
+          onShowLabels={(show) => onOptionsChange({ ...options, showLabels: show })}
+        />
+      )}
       {error && (
         <div className={cx(styles.error, drawn ? styles.overDiagram : styles.alone)}>
           <Alert
@@ -140,6 +148,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
     // Mariner's own reset button knows nothing of the saved camera.
     '[data-mariner="reset"]': { display: 'none !important' },
   }),
+  // Not `display`, because Mariner measures the labels only once.
+  noLabels: css({ '[data-mariner="labels"]': { visibility: 'hidden' } }),
   error: css({
     position: 'absolute',
     left: theme.spacing(1),

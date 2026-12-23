@@ -51,6 +51,12 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
           "Let thresholds colour the objects. Each binding chooses which steps do. Off keeps the diagram's own.",
         defaultValue: true,
       })
+      .addBooleanSwitch({
+        path: 'showLabels',
+        name: 'Labels',
+        description: 'Show names and live values on the diagram',
+        defaultValue: true,
+      })
       .addSelect({
         path: 'renderer',
         name: 'Renderer',

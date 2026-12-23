@@ -14,8 +14,9 @@ export const labelledNode = (
   const labels = [...host.querySelectorAll('[data-mariner="label"]')];
   const index = labels.findIndex((label) => {
     const { left, right, top, bottom } = label.getBoundingClientRect();
-    // Mariner makes the ones it hides inert, for want of room.
-    return !label.hasAttribute('inert') && clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
+    // Mariner makes the ones it has no room for inert. The panel can hide them all.
+    const hidden = label.hasAttribute('inert') || getComputedStyle(label).visibility === 'hidden';
+    return !hidden && clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
   });
   if (index < 0) {
     return undefined;

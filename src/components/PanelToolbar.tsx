@@ -8,9 +8,11 @@ interface Props {
   modified: boolean;
   onSave: () => void;
   onReset: () => void;
+  showLabels: boolean;
+  onShowLabels: (show: boolean) => void;
 }
 
-export const CameraToolbar = ({ modified, onSave, onReset }: Props) => {
+export const PanelToolbar = ({ modified, onSave, onReset, showLabels, onShowLabels }: Props) => {
   const styles = useStyles2(getStyles);
   // A panel can only change its options in this tab. Keeping them is up to the user.
   const [remindToSave, setRemindToSave] = useState(false);
@@ -24,6 +26,14 @@ export const CameraToolbar = ({ modified, onSave, onReset }: Props) => {
     <div className={styles.corner}>
       <div className={styles.toolbar}>
         {modified && <Badge text="Modified" color="orange" />}
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={showLabels ? 'eye-slash' : 'eye'}
+          onClick={() => onShowLabels(!showLabels)}
+        >
+          {showLabels ? 'Hide labels' : 'Show labels'}
+        </Button>
         <Button size="sm" variant="secondary" onClick={save}>
           Save view
         </Button>

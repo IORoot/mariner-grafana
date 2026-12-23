@@ -36,7 +36,15 @@ let bodies: Record<string, string | undefined>;
 const NO_QUERY = { state: LoadingState.Done, series: [] };
 
 const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}, data: object = NO_QUERY) => {
-  const options: MarinerOptions = { source, renderer: '', bindings: [], links: [], thresholdColours: true, ...more };
+  const options: MarinerOptions = {
+    source,
+    renderer: '',
+    bindings: [],
+    links: [],
+    thresholdColours: true,
+    showLabels: true,
+    ...more,
+  };
   const fieldConfig = { defaults: {}, overrides: [] };
   const replaceVariables = (text: string) => text.replace('${env}', 'prod');
   const props = { options, onOptionsChange, width, height: 300, data, fieldConfig, replaceVariables };
@@ -199,6 +207,7 @@ describe('the camera toolbar', () => {
       bindings: [],
       links: [],
       thresholdColours: true,
+      showLabels: true,
       camera: moved,
     });
 
@@ -357,6 +366,35 @@ describe('live values', () => {
       rerender(within(panel(SOURCE, 400, { bindings: bindings.slice(0, 2) }, refreshed)));
       expect(onInstanceStateChange).toHaveBeenCalledTimes(calls);
     });
+  });
+});
+
+describe('the labels button', () => {
+  /** Whether a label that Mariner draws can be seen. */
+  const labelIsVisible = () => {
+    const labels = document.createElement('div');
+    labels.dataset.mariner = 'labels';
+    labels.append(document.createElement('span'));
+    screen.getByTestId('mariner-panel').firstElementChild!.append(labels);
+    const { visibility } = getComputedStyle(labels.firstElementChild!);
+    labels.remove();
+    return visibility !== 'hidden';
+  };
+
+  it('hides the labels and shows them again, without drawing the diagram again', async () => {
+    const { rerender } = render(panel('server web'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide labels' }));
+    expect(onOptionsChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ source: 'server web', showLabels: false })
+    );
+    expect(labelIsVisible()).toBe(true);
+
+    const drawings = jest.mocked(renderDiagram).mock.calls.length;
+    rerender(panel('server web', 400, { showLabels: false }));
+    expect(labelIsVisible()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Show labels' }));
+    expect(onOptionsChange).toHaveBeenLastCalledWith(expect.objectContaining({ showLabels: true }));
+    expect(jest.mocked(renderDiagram).mock.calls).toHaveLength(drawings);
   });
 });
 

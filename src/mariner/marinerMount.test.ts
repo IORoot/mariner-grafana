@@ -629,6 +629,14 @@ describe('clicks', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it('takes no notice of labels while they are all hidden', async () => {
+    const { shown } = await drawn();
+    label(shown, ['web', 'db']);
+    shown.element.style.visibility = 'hidden';
+    clickAt(shown, 10, null);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('still knows the labels when a container is collapsed, which hides what is in it', async () => {
     const mount = createMount();
     mount.setSource('zone outer {\n  zone inner {\n    server web\n  }\n}\nserver db');
