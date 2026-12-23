@@ -8,7 +8,9 @@ jest.mock('mariner-js', () => ({ ...jest.requireActual('mariner-js'), render: je
 /** One drawing Mariner was asked for, which the test finishes when it chooses. */
 interface Drawing {
   source: string;
-  view: { dispose: jest.Mock; setCamera: jest.Mock };
+  /** The renderer it was told to use, if not the diagram's own. */
+  renderer?: string;
+  view: { dispose: jest.Mock; setCamera: jest.Mock; getViewState: jest.Mock };
   succeed: () => Promise<void>;
   fail: () => Promise<void>;
 }
@@ -32,9 +34,9 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.replaceChildren(container);
   jest.mocked(render).mockImplementation(
-    (source, element) =>
+    (source, element, options) =>
       new Promise((resolve) => {
-        const view = { dispose: jest.fn(), setCamera: jest.fn() };
+        const view = { dispose: jest.fn(), setCamera: jest.fn(), getViewState: jest.fn() };
         const finish = (text: string, result?: View) => {
           element.append(text);
           resolve(result);
@@ -42,6 +44,7 @@ beforeEach(() => {
         };
         drawings.push({
           source,
+          renderer: options?.renderer,
           view,
           succeed: () => finish(`drawn: ${source}`, view as unknown as View),
           fail: () => finish(`cannot draw: ${source}`),
@@ -183,5 +186,36 @@ describe('createMarinerMount', () => {
     await succeed();
 
     expect(view.setCamera).not.toHaveBeenCalled();
+  });
+
+  it("draws with the diagram's own renderer unless told another", async () => {
+    const mount = createMount();
+    mount.setSource('%%{ renderer: sketch }%%\nserver web');
+    const own = await drawing(0);
+    expect(own.renderer).toBeUndefined();
+    await own.succeed();
+
+    mount.setSource('%%{ renderer: sketch }%%\nserver web', { renderer: 'tech' });
+    const overridden = await drawing(1);
+    expect(overridden.renderer).toBe('tech');
+    await overridden.succeed();
+
+    mount.setSource('%%{ renderer: sketch }%%\nserver web');
+    expect((await drawing(2)).renderer).toBeUndefined();
+  });
+
+  it('keeps the camera when only the renderer changes', async () => {
+    const moved = { panX: 5, panY: 6, zoom: 2, yaw: 30 };
+    const mount = createMount();
+    mount.setSource('server web');
+    const old = await drawing(0);
+    await old.succeed();
+    old.view.getViewState.mockReturnValue({ camera: moved });
+
+    mount.setSource('server web', { renderer: 'tech' });
+    const next = await drawing(1);
+    await next.succeed();
+
+    expect(next.view.setCamera.mock.calls).toEqual([[moved]]);
   });
 });

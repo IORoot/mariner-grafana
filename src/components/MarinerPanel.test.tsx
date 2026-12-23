@@ -1,7 +1,7 @@
 import React from 'react';
 import { render as renderDiagram, type View } from 'mariner-js';
 import { render, screen, waitFor } from '@testing-library/react';
-import { type PanelProps } from '@grafana/data';
+import { createTheme, ThemeContext, type PanelProps } from '@grafana/data';
 import { type MarinerOptions } from '../types';
 import { MarinerPanel } from './MarinerPanel';
 
@@ -10,8 +10,8 @@ jest.mock('mariner-js', () => ({ ...jest.requireActual('mariner-js'), render: je
 
 const dispose = jest.fn();
 
-const panel = (source: string, width = 400) => {
-  const props = { options: { source }, width, height: 300 } as PanelProps<MarinerOptions>;
+const panel = (source: string, width = 400, renderer = '') => {
+  const props = { options: { source, renderer }, width, height: 300 } as PanelProps<MarinerOptions>;
   return <MarinerPanel {...props} />;
 };
 
@@ -20,9 +20,9 @@ beforeEach(() => {
   jest
     .mocked(renderDiagram)
     .mockReset()
-    .mockImplementation(async (source, element) => {
-      element.append(`drawn: ${source}`);
-      return { dispose, setCamera: jest.fn() } as unknown as View;
+    .mockImplementation(async (source, element, options) => {
+      element.append(`drawn: ${source}${options?.renderer ? ` in ${options.renderer}` : ''}`);
+      return { dispose, setCamera: jest.fn(), getViewState: () => ({}) } as unknown as View;
     });
 });
 
@@ -44,6 +44,30 @@ describe('MarinerPanel', () => {
 
     expect(renderDiagram).toHaveBeenCalledTimes(1);
     expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it('draws in the renderer chosen in its options, and in its own again when that is cleared', async () => {
+    const { container, rerender } = render(panel('server web', 400, 'sketch'));
+    await waitFor(() => expect(container.textContent).toBe('drawn: server web in sketch'));
+
+    rerender(panel('server web'));
+    await waitFor(() => expect(container.textContent).toBe('drawn: server web'));
+  });
+
+  it.each([
+    ['dark', false, '#181b1f'],
+    ['light', false, '#ffffff'],
+    ['dark', true, '#111217'],
+  ] as const)('puts the %s theme behind the diagram (transparent panel: %s)', async (mode, transparent, colour) => {
+    const props = { options: { source: 'server web' }, width: 400, height: 300, transparent };
+    render(
+      <ThemeContext.Provider value={createTheme({ colors: { mode } })}>
+        <MarinerPanel {...(props as PanelProps<MarinerOptions>)} />
+      </ThemeContext.Provider>
+    );
+
+    await waitFor(() => expect(renderDiagram).toHaveBeenCalled());
+    expect(jest.mocked(renderDiagram).mock.calls[0][2]?.background).toEqual({ colour });
   });
 
   it('disposes the drawing when the panel is removed', async () => {

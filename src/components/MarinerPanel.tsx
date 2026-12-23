@@ -1,13 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
-import { type GrafanaTheme2, type PanelProps } from '@grafana/data';
-import { Alert, useStyles2 } from '@grafana/ui';
+import { colorManipulator, type GrafanaTheme2, type PanelProps } from '@grafana/data';
+import { Alert, useStyles2, useTheme2 } from '@grafana/ui';
 import { createMarinerMount, type MarinerMount, type MountState } from '../mariner/marinerMount';
 import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
 import { type MarinerOptions } from '../types';
 
-export const MarinerPanel = ({ options: { source }, width, height }: PanelProps<MarinerOptions>) => {
+export const MarinerPanel = ({
+  options: { source, renderer },
+  width,
+  height,
+  transparent,
+}: PanelProps<MarinerOptions>) => {
   const styles = useStyles2(getStyles);
+  const { canvas, primary } = useTheme2().colors.background;
+  // Mariner reads only #rrggbb.
+  const colour = colorManipulator.asHexString(transparent ? canvas : primary).slice(0, 7);
   const diagram = useRef<HTMLDivElement>(null);
   const mount = useRef<MarinerMount | null>(null);
   const [{ drawn, error }, setState] = useState<MountState>({});
@@ -20,8 +28,8 @@ export const MarinerPanel = ({ options: { source }, width, height }: PanelProps<
   }, []);
 
   useEffect(() => {
-    mount.current?.setSource(source);
-  }, [source]);
+    mount.current?.setSource(source, { renderer: renderer || undefined, background: { colour } });
+  }, [source, renderer, colour]);
 
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="mariner-panel">
@@ -47,7 +55,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     position: 'absolute',
     left: theme.spacing(1),
     right: theme.spacing(1),
-    // Alert is see-through, and Mariner's background need not match the theme.
+    // Alert is see-through.
     background: theme.colors.background.primary,
   }),
   overDiagram: css({ bottom: theme.spacing(1) }),
