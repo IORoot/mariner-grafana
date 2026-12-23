@@ -10,11 +10,11 @@
 
 Open the panel editor and look at the object's binding. The warning under it says what is wrong:
 
-| Warning | What to do |
-| --- | --- |
-| `No series has instance = "web-1"` | No label has exactly that value. Turn on **Table view** above the panel to see the labels you really get. A port is often the reason: `web-1:9100` is not `web-1`. If the query is new, select **Run queries**. |
-| `"web-1" is not in the diagram` | The id in the diagram has changed. Choose the object again. |
-| `"web-1" has a metric "cpu" already, which this replaces` | Give one of the two bindings another **Metric** name. |
+| Warning                                                   | What to do                                                                                                                                                                                                      |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `No series has instance = "web-1"`                        | No label has exactly that value. Turn on **Table view** above the panel to see the labels you really get. A port is often the reason: `web-1:9100` is not `web-1`. If the query is new, select **Run queries**. |
+| `"web-1" is not in the diagram`                           | The id in the diagram has changed. Choose the object again.                                                                                                                                                     |
+| `"web-1" has a metric "cpu" already, which this replaces` | Give one of the two bindings another **Metric** name.                                                                                                                                                           |
 
 No warning means the series was found but has no numbers in it.
 

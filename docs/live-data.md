@@ -15,12 +15,12 @@ node_load1{instance="10.0.0.6:9100", job="node"}   1.87
 
 To show the first on an object called `web`:
 
-| Field | Value | Meaning |
-| --- | --- | --- |
-| Object | `web` | the object's id in the diagram |
-| Metric | `load` | the name to show next to the value |
-| Label | `instance` | the label to look at |
-| Label value | `10.0.0.5:9100` | what it must be |
+| Field       | Value           | Meaning                            |
+| ----------- | --------------- | ---------------------------------- |
+| Object      | `web`           | the object's id in the diagram     |
+| Metric      | `load`          | the name to show next to the value |
+| Label       | `instance`      | the label to look at               |
+| Label value | `10.0.0.5:9100` | what it must be                    |
 
 If your ids are the same as your label values, leave **Label value** empty. `server web-1` then finds `instance="web-1"` with nothing more to fill in.
 
@@ -56,10 +56,10 @@ Then set the binding's **Label** to `host`.
 
 In a table, such as an SQL result, name the column that identifies the object in **Label**:
 
-| host | cpu |
-| --- | --- |
-| web-1 | 30 |
-| web-2 | 45 |
+| host  | cpu |
+| ----- | --- |
+| web-1 | 30  |
+| web-2 | 45  |
 
 Here **Label** is `host` and **Label value** is `web-1`. The value comes from the number column. If a table has several number columns, use one query for each, because a binding cannot choose between columns.
 
@@ -73,12 +73,12 @@ If the queries need different units, add an override: **Add field override → F
 
 A server can match more than one series, such as one per disk. **Combine series** makes one number of them:
 
-| Choice | Result |
-| --- | --- |
-| Last | the most recent value (the default) |
-| Mean | the average |
-| Max | the highest |
-| Sum | the total |
+| Choice | Result                              |
+| ------ | ----------------------------------- |
+| Last   | the most recent value (the default) |
+| Mean   | the average                         |
+| Max    | the highest                         |
+| Sum    | the total                           |
 
 It combines the latest value of each series. To average over time, do that in the query.
 

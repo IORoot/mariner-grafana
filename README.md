@@ -25,13 +25,13 @@ This starts Grafana at <http://localhost:3000> with the plugin and some demo ser
 
 ## Documentation
 
-| Page | What it covers |
-| --- | --- |
+| Page                                       | What it covers                                         |
+| ------------------------------------------ | ------------------------------------------------------ |
 | [Getting started](docs/getting-started.md) | A full tutorial, from an empty dashboard to a live map |
-| [Install](docs/install.md) | Add the plugin to your own Grafana, and update it |
-| [Use live data](docs/live-data.md) | Connect objects to Prometheus, Loki and other sources |
-| [Panel options](docs/options.md) | Every setting, button and mouse control |
-| [Troubleshooting](docs/troubleshooting.md) | What to check when something is not right |
+| [Install](docs/install.md)                 | Add the plugin to your own Grafana, and update it      |
+| [Use live data](docs/live-data.md)         | Connect objects to Prometheus, Loki and other sources  |
+| [Panel options](docs/options.md)           | Every setting, button and mouse control                |
+| [Troubleshooting](docs/troubleshooting.md) | What to check when something is not right              |
 
 The map's text format is Mariner's own. See the [Mariner syntax guide](https://ioroot.github.io/mariner-docs/syntax/).
 
