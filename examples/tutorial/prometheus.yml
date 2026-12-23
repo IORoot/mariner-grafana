@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: demo
+    # Keeps the instance labels of the pretend servers.
+    honor_labels: true
+    static_configs:
+      - targets: ['demo-servers:8000']
