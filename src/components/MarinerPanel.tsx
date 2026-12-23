@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { colorManipulator, LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
-import { Alert, useStyles2, useTheme2 } from '@grafana/ui';
+import { Alert, usePanelContext, useStyles2, useTheme2 } from '@grafana/ui';
 import { openLink } from '../links/objectLink';
 import { toLiveState } from '../mapping/liveState';
 import { mapBindings } from '../mapping/mapBindings';
@@ -9,7 +9,7 @@ import { toSavedCamera } from '../mariner/cameraState';
 import { diagramObjects } from '../mariner/diagramObjects';
 import { createMarinerMount, type MarinerMount, type MountState } from '../mariner/marinerMount';
 import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
-import { type MarinerOptions } from '../types';
+import { type MarinerInstanceState, type MarinerOptions } from '../types';
 import { CameraToolbar } from './CameraToolbar';
 
 export const MarinerPanel = ({
@@ -22,9 +22,10 @@ export const MarinerPanel = ({
   transparent,
   replaceVariables,
 }: PanelProps<MarinerOptions>) => {
-  const { source, renderer, bindings, links, camera } = options;
+  const { source, renderer, bindings, links, thresholdColours, camera } = options;
   const styles = useStyles2(getStyles);
-  const { canvas, primary } = useTheme2().colors.background;
+  const theme = useTheme2();
+  const { canvas, primary } = theme.colors.background;
   // Mariner reads only #rrggbb.
   const colour = colorManipulator.asHexString(transparent ? canvas : primary).slice(0, 7);
   const diagram = useRef<HTMLDivElement>(null);
@@ -65,20 +66,42 @@ export const MarinerPanel = ({
 
   // The first answer is still on its way, which is not the same as there being no data.
   const waiting = data.state === LoadingState.Loading && data.series.length === 0;
-  const { noValue } = fieldConfig.defaults;
-  const live = useMemo(() => {
+  const { noValue, thresholds } = fieldConfig.defaults;
+  const results = useMemo(() => {
     if (!drawn || waiting) {
       return undefined;
     }
     const ids = diagramObjects(drawn.map).map(({ id }) => id);
-    return toLiveState(mapBindings(ids, bindings, data.series).results, noValue || undefined);
-  }, [drawn, waiting, bindings, data.series, noValue]);
+    return mapBindings(ids, bindings, data.series).results;
+  }, [drawn, waiting, bindings, data.series]);
+  const live = useMemo(
+    () =>
+      results &&
+      toLiveState(results, { noDataText: noValue || undefined, thresholdTheme: thresholdColours ? theme : undefined }),
+    [results, noValue, thresholdColours, theme]
+  );
 
   useEffect(() => {
     if (live) {
       mount.current?.setLive(live);
     }
   }, [live]);
+
+  const { onInstanceStateChange } = usePanelContext();
+  const told = useRef('');
+  useEffect(() => {
+    const state: MarinerInstanceState = {
+      thresholds: bindings.map(
+        (binding) => results?.find((result) => result.binding === binding)?.field?.config.thresholds ?? thresholds
+      ),
+    };
+    // Grafana draws the panel again each time it is told something, so only tell it what is new.
+    const text = JSON.stringify(state);
+    if (results && text !== told.current) {
+      told.current = text;
+      onInstanceStateChange?.(state);
+    }
+  }, [results, bindings, thresholds, onInstanceStateChange]);
 
   const saveView = () => {
     const current = mount.current?.camera();

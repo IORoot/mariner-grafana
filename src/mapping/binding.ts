@@ -14,4 +14,13 @@ export interface Binding {
   metric: string;
   /** How several matching series become one number. Absent means `last`. */
   aggregation?: Aggregation;
+  /** The threshold steps whose switch is not at its default. By default only the top step overrides the colour. */
+  stepOverrides?: StepOverride[];
+}
+
+/** Whether a threshold step gives the object its colour. */
+export interface StepOverride {
+  /** The value the step starts at. The base step has a name, because Grafana saves neither -Infinity nor null. */
+  step: number | 'base';
+  on: boolean;
 }

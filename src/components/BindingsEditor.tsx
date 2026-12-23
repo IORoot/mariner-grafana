@@ -1,16 +1,17 @@
 import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
-import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
-import { Button, Combobox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
-import { type Aggregation, type Binding } from '../mapping/binding';
+import { ThresholdsMode, type GrafanaTheme2, type StandardEditorProps, type ThresholdsConfig } from '@grafana/data';
+import { Button, Combobox, Field, Icon, IconButton, Switch, useStyles2, useTheme2 } from '@grafana/ui';
+import { type Aggregation, type Binding, type StepOverride } from '../mapping/binding';
 import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
+import { overridesColour, switchStep } from '../mapping/thresholds';
 import { type DiagramObject } from '../mariner/diagramObjects';
-import { type MarinerOptions } from '../types';
+import { type MarinerInstanceState, type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
 
-type Props = StandardEditorProps<Binding[], unknown, MarinerOptions>;
+type Props = StandardEditorProps<Binding[], unknown, MarinerOptions, MarinerInstanceState>;
 
 const AGGREGATIONS: Array<{ value: Aggregation; label: string }> = [
   { value: 'last', label: 'Last' },
@@ -20,7 +21,11 @@ const AGGREGATIONS: Array<{ value: Aggregation; label: string }> = [
 ];
 
 /** The binding table: which series feed which objects. */
-export const BindingsEditor = ({ value: bindings = [], onChange, context: { data, options } }: Props) => {
+export const BindingsEditor = ({
+  value: bindings = [],
+  onChange,
+  context: { data, options, instanceState },
+}: Props) => {
   const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
   const refIds = [...new Set(data.flatMap(({ refId }) => refId ?? []))];
@@ -54,6 +59,7 @@ export const BindingsEditor = ({ value: bindings = [], onChange, context: { data
           objects={objects ?? []}
           refIds={refIds}
           warning={warnings.find(({ row }) => row === index)}
+          thresholds={options?.thresholdColours ? instanceState?.thresholds?.[index] : undefined}
           onChange={(changed) => onChange(bindings.map((other, i) => (i === index ? changed : other)))}
           onRemove={() => onChange(bindings.filter((_, i) => i !== index))}
         />
@@ -73,11 +79,13 @@ interface RowProps {
   objects: readonly DiagramObject[];
   refIds: readonly string[];
   warning?: BindingWarning;
+  /** Absent while they do not colour anything. */
+  thresholds?: ThresholdsConfig;
   onChange: (binding: Binding) => void;
   onRemove: () => void;
 }
 
-const BindingRow = ({ number, binding, objects, refIds, warning, onChange, onRemove }: RowProps) => {
+const BindingRow = ({ number, binding, objects, refIds, warning, thresholds, onChange, onRemove }: RowProps) => {
   const styles = useStyles2(getStyles);
   const id = useId();
   const change = (changes: Partial<Binding>) => onChange({ ...binding, ...changes });
@@ -122,12 +130,52 @@ const BindingRow = ({ number, binding, objects, refIds, warning, onChange, onRem
           onChange={({ value }) => change({ aggregation: value })}
         />
       </Field>
+      {thresholds && (
+        <StepSwitches
+          thresholds={thresholds}
+          overrides={binding.stepOverrides}
+          onChange={(stepOverrides) => change({ stepOverrides })}
+        />
+      )}
       {warning && (
         <div role="status" className={styles.warning}>
           <Icon name="exclamation-triangle" /> {describeWarning(warning)}
         </div>
       )}
       <IconButton name="trash-alt" tooltip="Remove binding" className={styles.remove} onClick={onRemove} />
+    </div>
+  );
+};
+
+interface StepSwitchesProps {
+  thresholds: ThresholdsConfig;
+  overrides?: StepOverride[];
+  onChange: (overrides: StepOverride[]) => void;
+}
+
+/** A switch for each threshold step, the highest first as in Grafana's own list. */
+const StepSwitches = ({ thresholds: { mode, steps }, overrides, onChange }: StepSwitchesProps) => {
+  const styles = useStyles2(getStyles);
+  const { visualization } = useTheme2();
+  const nameOf = (index: number) =>
+    index === 0 ? 'base' : `${steps[index].value}${mode === ThresholdsMode.Percentage ? '%' : ''}`;
+
+  return (
+    <div role="group" aria-label="Colour from threshold" className={styles.steps}>
+      <div>Colour from threshold</div>
+      {steps
+        .map(({ color }, index) => (
+          <label key={index} className={styles.step}>
+            <Switch
+              aria-label={`Colour from ${nameOf(index)}`}
+              value={overridesColour(steps, index, overrides)}
+              onChange={({ currentTarget }) => onChange(switchStep(steps, index, overrides, currentTarget.checked))}
+            />
+            <span className={styles.swatch} style={{ background: visualization.getColorByName(color) }} />
+            {nameOf(index)}
+          </label>
+        ))
+        .reverse()}
     </div>
   );
 };
@@ -151,6 +199,17 @@ const getStyles = (theme: GrafanaTheme2) => ({
     border: `1px solid ${theme.colors.border.weak}`,
     borderRadius: theme.shape.radius.default,
   }),
+  steps: css({
+    gridColumn: '1 / -1',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: theme.spacing(0.5, 2),
+    fontSize: theme.typography.bodySmall.fontSize,
+    '> :first-child': { flexBasis: '100%', fontWeight: theme.typography.fontWeightMedium },
+  }),
+  step: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(0.5), cursor: 'pointer' }),
+  swatch: css({ width: 10, height: 10, borderRadius: theme.shape.radius.circle }),
   warning: css({ gridColumn: '1 / -1', color: theme.colors.warning.text }),
   remove: css({ position: 'absolute', top: theme.spacing(1), right: theme.spacing(0.5) }),
 });
