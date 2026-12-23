@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: 'Mariner'
+    type: file
+    # Lets Save dashboard work on the provisioned dashboard. A change to the file still wins.
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

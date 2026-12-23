@@ -140,3 +140,26 @@ A Grafana panel plugin, "Mariner", that renders a Mariner diagram and drives it 
 - **Issue tracker:** no issue tracker is configured for this repo, so the spec could not be published there and the `ready-for-agent` label could not be applied. Run `/setup-matt-pocock-skills` to configure the tracker, then publish this spec there.
 - **Scope confirmation:** the final scope question (Q27) was not answered directly; the `/to-spec` request was taken as confirmation of the design.
 - **Open risks:** the plugin bundle size (Three.js) and the Mariner version pin are the main ongoing costs. The bundle size was accepted in Q18; the version pin follows the agreed plan to depend on the published package.
+
+## Amendments After Research
+
+Checked against published `mariner-js` 0.3.2 and a running Grafana 12.4.18. Where these differ from the sections above, these win.
+
+- **Version:** pin `mariner-js` 0.3.2. Version 0.3.1 was never published. The package references a font it does not ship, so the plugin build supplies that font itself.
+- **Object colour:** Mariner discards the live colour on a value. Objects are tinted by giving the view a copy of the parsed map with changed object colours. The user's diagram source is never edited. Colours must be converted to hex first, because other formats are ignored silently.
+- **Top threshold:** a threshold list with only its base step has no top threshold, so nothing is overridden. The default override colour is the colour of the step itself, which is red in Grafana's default thresholds.
+- **Bindings:** stored as an array of rows, not an object keyed by ID. Grafana deep-merges option changes, so deleted keys would come back. A saved camera always writes every field for the same reason.
+- **Labels:** values are sent as text already formatted by Grafana (value and unit), so Mariner's built-in percentage colours do not apply. Metrics are hidden until shown, so the panel shows each bound metric after its first value.
+- **Staleness:** Mariner's own staleness timer is effectively disabled. Grafana's refresh decides what is current.
+- **Saving the camera:** "Save view" writes to the panel options. In view mode Grafana keeps that change only in the current tab until the dashboard is saved, so the panel tells the user to save the dashboard. The panel does not call Grafana's dashboard API itself.
+- **Fit and resize:** with no saved camera, the diagram is fitted to the panel on load and on resize until the user moves the camera. With a saved or moved camera, resizing keeps that camera and shows more or less of the map. Resizing does not rearrange the objects.
+- **Modified indicator:** cameras are compared with a small tolerance, because Mariner can nudge the camera itself.
+- **Mariner's own controls:** its click-to-open metrics panel, reset button and other built-in controls that conflict with the panel's behaviour are hidden or cleared.
+- **Parse errors:** the source is parsed before rendering, so an error never clears the diagram on screen.
+- **Mapping code:** has no runtime import from Mariner, so it can be tested without a browser.
+
+Decided while building:
+
+- **Live values:** they are put on the copy of the map that also carries the colours, not sent through the view's update method. That method redraws the whole diagram on every call, which stopped the page for seconds with many metrics.
+- **Opening camera:** the saved camera comes first, then the camera in the diagram's header, then the fit.
+- **Several bindings on one object:** the object is neutral only when none of them has data. The most severe overriding threshold step gives the colour. Two bindings with the same metric name get a warning, and the later one shows.

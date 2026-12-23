@@ -1,0 +1,167 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { css, cx } from '@emotion/css';
+import { LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
+import { Alert, usePanelContext, useStyles2, useTheme2 } from '@grafana/ui';
+import { openLink } from '../links/objectLink';
+import { toLiveState } from '../mapping/liveState';
+import { mapBindings } from '../mapping/mapBindings';
+import { toSavedCamera } from '../mariner/cameraState';
+import { diagramObjects } from '../mariner/diagramObjects';
+import { createMarinerMount, type MarinerMount, type MountState } from '../mariner/marinerMount';
+import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
+import { toHex } from '../toHex';
+import { type MarinerInstanceState, type MarinerOptions } from '../types';
+import { PanelToolbar } from './PanelToolbar';
+
+export const MarinerPanel = ({
+  options,
+  onOptionsChange,
+  data,
+  fieldConfig,
+  width,
+  height,
+  transparent,
+  replaceVariables,
+}: PanelProps<MarinerOptions>) => {
+  const { source, renderer, bindings, links, thresholdColours, showLabels, camera } = options;
+  const styles = useStyles2(getStyles);
+  const theme = useTheme2();
+  const { canvas, primary } = theme.colors.background;
+  const colour = toHex(transparent ? canvas : primary);
+  const diagram = useRef<HTMLDivElement>(null);
+  const mount = useRef<MarinerMount | null>(null);
+  const [{ drawn, error, modified = false, angle, flipped = false }, setState] = useState<MountState>({});
+
+  const openLinkOf = (id: string, held: boolean) => {
+    const link = links.find(({ objectId }) => objectId === id);
+    if (link) {
+      openLink({ ...link, newTab: link.newTab || held }, replaceVariables);
+    }
+  };
+  // The mount outlives the options, so it goes through this to the latest.
+  const onClick = useRef(openLinkOf);
+  useEffect(() => {
+    onClick.current = openLinkOf;
+  });
+
+  // Before the effect that draws, so that there is a mount to draw with.
+  useEffect(() => {
+    const created = createMarinerMount(diagram.current!, setState, (id, held) => onClick.current(id, held));
+    mount.current = created;
+    return () => created.dispose();
+  }, []);
+
+  useEffect(() => {
+    mount.current?.setClickable(links.map(({ objectId }) => objectId));
+  }, [links]);
+
+  // Before the source, so that the diagram opens at the saved camera.
+  useEffect(() => {
+    mount.current?.setSavedCamera(camera);
+  }, [camera]);
+
+  useEffect(() => {
+    mount.current?.setSource(source, { renderer: renderer || undefined, background: { colour } });
+  }, [source, renderer, colour]);
+
+  useEffect(() => {
+    mount.current?.resized();
+  }, [width, height]);
+
+  // The first answer is still on its way, which is not the same as there being no data.
+  const waiting = data.state === LoadingState.Loading && data.series.length === 0;
+  const { noValue, thresholds } = fieldConfig.defaults;
+  const results = useMemo(() => {
+    if (!drawn || waiting) {
+      return undefined;
+    }
+    const ids = diagramObjects(drawn.map).map(({ id }) => id);
+    return mapBindings(ids, bindings, data.series).results;
+  }, [drawn, waiting, bindings, data.series]);
+  const live = useMemo(
+    () =>
+      results &&
+      toLiveState(results, { noDataText: noValue || undefined, thresholdTheme: thresholdColours ? theme : undefined }),
+    [results, noValue, thresholdColours, theme]
+  );
+
+  useEffect(() => {
+    if (live) {
+      mount.current?.setLive(live);
+    }
+  }, [live]);
+
+  const { onInstanceStateChange } = usePanelContext();
+  const told = useRef('');
+  useEffect(() => {
+    const state: MarinerInstanceState = {
+      thresholds: bindings.map(
+        (binding) => results?.find((result) => result.binding === binding)?.field?.config.thresholds ?? thresholds
+      ),
+    };
+    // Grafana draws the panel again each time it is told something, so only tell it what is new.
+    const text = JSON.stringify(state);
+    if (results && text !== told.current) {
+      told.current = text;
+      onInstanceStateChange?.(state);
+    }
+  }, [results, bindings, thresholds, onInstanceStateChange]);
+
+  const saveView = () => {
+    const current = mount.current?.camera();
+    if (current) {
+      onOptionsChange({ ...options, camera: toSavedCamera(current) });
+    }
+  };
+
+  return (
+    <div className={styles.panel} style={{ width, height }} data-testid="mariner-panel">
+      <div ref={diagram} className={cx(styles.diagram, !showLabels && styles.noLabels)} />
+      {drawn && (
+        <PanelToolbar
+          angle={angle}
+          onAngle={(next) => mount.current?.setAngle(next)}
+          onRotate={() => mount.current?.rotate()}
+          flipped={flipped}
+          onFlip={(next) => mount.current?.setFlipped(next)}
+          modified={modified}
+          onSave={saveView}
+          onReset={() => mount.current?.resetCamera()}
+          showLabels={showLabels}
+          onShowLabels={(show) => onOptionsChange({ ...options, showLabels: show })}
+        />
+      )}
+      {error && (
+        <div className={cx(styles.error, drawn ? styles.overDiagram : styles.alone)}>
+          <Alert
+            title={drawn ? 'This is the last diagram that could be drawn' : 'There is no diagram to show'}
+            bottomSpacing={0}
+          >
+            {describeProblem(toSourceProblem(error))}
+          </Alert>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  panel: css({ position: 'relative', overflow: 'hidden' }),
+  diagram: css({
+    position: 'absolute',
+    inset: 0,
+    // Mariner's own reset button knows nothing of the saved camera.
+    '[data-mariner="reset"]': { display: 'none !important' },
+  }),
+  // Not `display`, because Mariner measures the labels only once.
+  noLabels: css({ '[data-mariner="labels"]': { visibility: 'hidden' } }),
+  error: css({
+    position: 'absolute',
+    left: theme.spacing(1),
+    right: theme.spacing(1),
+    // Alert is see-through.
+    background: theme.colors.background.primary,
+  }),
+  overDiagram: css({ bottom: theme.spacing(1) }),
+  alone: css({ top: '50%', transform: 'translateY(-50%)' }),
+});

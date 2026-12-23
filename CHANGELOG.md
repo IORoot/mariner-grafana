@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.0.0 (Unreleased)
+
+- Draws a Mariner diagram from source in the panel options.
+- Adds a panel option to draw the diagram in another of Mariner's renderers.
+- Matches the diagram's background to the Grafana theme.
+- Saves the view you moved to, opens at it, and resets to it.
+- Shows live values from the panel's queries on the objects they are bound to, and marks bound objects without data.
+- Colours an object from its top threshold step, with a switch for each step of each binding and one for the whole panel.
+- Opens a data link, set per object, when an object or its label is clicked.
+- Hides or shows the labels with a button on the panel.
+- Switches between the isometric view and the view from above with buttons on the panel.
+- Turns the isometric view by 90° with a button, and tips the objects to face up in the view from above with another.
