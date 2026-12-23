@@ -6,3 +6,4 @@
 - Adds a panel option to draw the diagram in another of Mariner's renderers.
 - Matches the diagram's background to the Grafana theme.
 - Saves the view you moved to, opens at it, and resets to it.
+- Shows live values from the panel's queries on the objects they are bound to, and marks bound objects without data.

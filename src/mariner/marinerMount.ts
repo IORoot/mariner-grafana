@@ -1,6 +1,8 @@
 import { parse, render, type Camera, type MarinerMap, type RenderOptions, type View } from 'mariner-js';
+import { type LiveState } from '../mapping/liveState';
 import { atHome, currentCamera, isModified, moveTo, withHome, type CameraState, type SavedCamera } from './cameraState';
 import { fitCamera } from './fitCamera';
+import { sameLive, withLive } from './withLive';
 
 /** A diagram that is on screen. */
 export interface Drawn {
@@ -28,6 +30,8 @@ export interface MarinerMount {
    * `renderer` is one of Mariner's `rendererNames()`. Without one, the diagram's own is used.
    */
   setSource(source: string, options?: DrawOptions): void;
+  /** What to show on the diagram from now on, in place of the last. It also goes on every diagram drawn later. */
+  setLive(live: LiveState): void;
   /** The camera to open at and reset to. Without one that is the diagram header's, or else the one that fits. */
   setSavedCamera(camera: SavedCamera | undefined): void;
   /** Tells the mount that the container has another size. */
@@ -69,6 +73,8 @@ export const createMarinerMount = (
   let shown: (Drawn & { readonly host: HTMLElement }) | undefined;
   /** Stands for the latest source asked for. Work that finds it changed is late, and throws itself away. */
   let latest = {};
+  /** What the diagram on screen shows, and what the next one will. */
+  let live: LiveState | undefined;
   let saved: SavedCamera | undefined;
   /** Kept from one drawing to the next, so that an edit, renderer or theme change does not lose where the user is. */
   let camera: CameraState | undefined;
@@ -133,6 +139,9 @@ export const createMarinerMount = (
         throw new Error(host.textContent || 'Mariner could not draw the diagram');
       }
 
+      if (live) {
+        view.setMap(withLive(map, live));
+      }
       const home = homeFor(map);
       camera = camera ? withHome(camera, home) : atHome(home);
       view.setCamera(currentCamera(camera));
@@ -152,6 +161,14 @@ export const createMarinerMount = (
   return {
     setSource(source, options) {
       void draw(source, options);
+    },
+    setLive(next) {
+      if (sameLive(live, next)) {
+        return;
+      }
+      live = next;
+      // Without options, so that the view keeps the ones it was drawn with.
+      shown?.view.setMap(withLive(shown.map, live));
     },
     setSavedCamera(next) {
       saved = next;

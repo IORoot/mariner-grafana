@@ -1,30 +1,54 @@
-import { PanelPlugin } from '@grafana/data';
+import { FieldConfigProperty, PanelPlugin } from '@grafana/data';
 import { rendererNames } from 'mariner-js';
+import { BindingsEditor } from './components/BindingsEditor';
 import { MarinerPanel } from './components/MarinerPanel';
 import { SourceEditor } from './components/SourceEditor';
 import { SAMPLE_SOURCE } from './sampleSource';
 import { type MarinerOptions } from './types';
 
-export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel).setPanelOptions((builder) =>
-  builder
-    .addCustomEditor({
-      id: 'source',
-      path: 'source',
-      name: 'Diagram source',
-      description: "The diagram, in Mariner's text format",
-      editor: SourceEditor,
-      defaultValue: SAMPLE_SOURCE,
-    })
-    .addSelect({
-      path: 'renderer',
-      name: 'Renderer',
-      description: 'The style the diagram is drawn in',
-      defaultValue: '',
-      settings: {
-        options: [
-          { value: '', label: "Use the diagram's own" },
-          ...rendererNames().map((name) => ({ value: name, label: name })),
-        ],
-      },
-    })
-);
+export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
+  .useFieldConfig({
+    // The ones that would do nothing here. What is left decides how a value reads.
+    disableStandardOptions: [
+      FieldConfigProperty.Min,
+      FieldConfigProperty.Max,
+      FieldConfigProperty.FieldMinMax,
+      FieldConfigProperty.DisplayName,
+      FieldConfigProperty.Color,
+      FieldConfigProperty.Thresholds,
+      FieldConfigProperty.Links,
+      FieldConfigProperty.Actions,
+      FieldConfigProperty.Filterable,
+    ],
+  })
+  .setPanelOptions((builder) =>
+    builder
+      .addCustomEditor({
+        id: 'source',
+        path: 'source',
+        name: 'Diagram source',
+        description: "The diagram, in Mariner's text format",
+        editor: SourceEditor,
+        defaultValue: SAMPLE_SOURCE,
+      })
+      .addCustomEditor({
+        id: 'bindings',
+        path: 'bindings',
+        name: 'Bindings',
+        description: 'The series that feed each object. An empty label value means the id of the object.',
+        editor: BindingsEditor,
+        defaultValue: [],
+      })
+      .addSelect({
+        path: 'renderer',
+        name: 'Renderer',
+        description: 'The style the diagram is drawn in',
+        defaultValue: '',
+        settings: {
+          options: [
+            { value: '', label: "Use the diagram's own" },
+            ...rendererNames().map((name) => ({ value: name, label: name })),
+          ],
+        },
+      })
+  );

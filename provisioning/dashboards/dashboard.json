@@ -36,7 +36,33 @@
         "y": 0
       },
       "options": {
-        "source": "router gateway \"Gateway\"\nserver web \"Web server\"\nserver api \"API server\"\ndatabase db \"Database\"\ngateway --> web\ngateway --> api\nweb --> db\napi -.-> db : queries\n"
+        "source": "router gateway \"Gateway\"\nserver web \"Web server\"\nserver api \"API server\"\ndatabase db \"Database\"\ngateway --> web\ngateway --> api\nweb --> db\napi -.-> db : queries\n",
+        "bindings": [
+          {
+            "objectId": "web",
+            "labelName": "instance",
+            "labelValue": "",
+            "refId": "A",
+            "metric": "cpu",
+            "aggregation": "last"
+          },
+          {
+            "objectId": "api",
+            "labelName": "instance",
+            "labelValue": "",
+            "refId": "B",
+            "metric": "cpu",
+            "aggregation": "last"
+          },
+          {
+            "objectId": "db",
+            "labelName": "instance",
+            "labelValue": "",
+            "refId": "",
+            "metric": "cpu",
+            "aggregation": "last"
+          }
+        ]
       },
       "targets": [
         {
@@ -45,9 +71,34 @@
             "uid": "trlxrdZVk"
           },
           "refId": "A",
-          "scenarioId": "random_walk"
+          "scenarioId": "random_walk",
+          "labels": "instance=web",
+          "min": 0,
+          "max": 100,
+          "startValue": 50,
+          "spread": 10
+        },
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "B",
+          "scenarioId": "random_walk",
+          "labels": "instance=api",
+          "min": 0,
+          "max": 100,
+          "startValue": 50,
+          "spread": 10
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        },
+        "overrides": []
+      }
     }
   ],
   "refresh": "",

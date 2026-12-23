@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react';
-import { render, type Camera, type View } from 'mariner-js';
+import { render, type Camera, type LiveBatch, type MarinerMap, type View } from 'mariner-js';
 import { createMarinerMount, type MountState } from './marinerMount';
 
 // Drawing needs WebGL, which jsdom does not have. Parsing is Mariner's own.
@@ -11,6 +11,12 @@ interface Drawing {
   /** The renderer it was told to use, if not the diagram's own. */
   renderer?: string;
   view: { dispose: jest.Mock; setCamera: (camera: Camera) => void };
+  /** The text of each metric on show, by object. */
+  labels: () => Record<string, Record<string, unknown>>;
+  /** The body colour of each object that was given one, and the colour of each such link. */
+  colours: () => Record<string, string>;
+  /** How many times Mariner had to draw everything again. */
+  redraws: () => number;
   /** Where Mariner's camera is. Undefined until something sets it. */
   camera: () => Camera | undefined;
   /** Moves the camera as the user's mouse does. */
@@ -42,7 +48,13 @@ beforeEach(() => {
       new Promise((resolve) => {
         let camera: Camera | undefined;
         let listener = (_: Camera) => {};
+        let map: MarinerMap | undefined;
+        let redraws = 0;
         const view = {
+          setMap: (next: MarinerMap) => {
+            map = next;
+            redraws++;
+          },
           dispose: jest.fn(),
           // Like Mariner's own, this does not raise the camera event.
           setCamera: (next: Camera) => {
@@ -63,6 +75,18 @@ beforeEach(() => {
           source,
           renderer: options?.renderer,
           view,
+          labels: () =>
+            Object.fromEntries(
+              [...(map?.nodes ?? []), ...(map?.links ?? [])].flatMap(({ id, live }) =>
+                live ? [[id, Object.fromEntries(Object.entries(live).map(([name, { value }]) => [name, value]))]] : []
+              )
+            ),
+          colours: () =>
+            Object.fromEntries([
+              ...(map?.nodes ?? []).flatMap(({ id, colors }) => (colors?.body ? [[id, colors.body]] : [])),
+              ...(map?.links ?? []).flatMap(({ id, color }) => (color ? [[id, color]] : [])),
+            ]),
+          redraws: () => redraws,
           camera: () => camera,
           drag: (next) => {
             camera = next;
@@ -383,5 +407,108 @@ describe('the camera', () => {
     expect(modified()).toBe(drag !== undefined);
     mount.resetCamera();
     expect(next.camera()).toMatchObject(camera ?? header);
+  });
+});
+
+describe('live values', () => {
+  const SOURCE = 'server web\nserver db [color: #112233]\nweb --> db [id: wire]';
+  const live = (values: LiveBatch, colours: Record<string, string> = {}) => ({
+    values,
+    colours: new Map(Object.entries(colours)),
+  });
+
+  const drawn = async () => {
+    const mount = createMount();
+    mount.setSource(SOURCE);
+    const shown = await drawing(0);
+    await shown.succeed();
+    return { mount, shown };
+  };
+
+  it('shows the values and colours, and replaces them on a refresh', async () => {
+    const { mount, shown } = await drawn();
+
+    mount.setLive(live({ web: { cpu: '95%' }, wire: { load: 'no data' } }, { wire: '#8e8e8e' }));
+    expect(shown.labels()).toEqual({ web: { cpu: '95%' }, wire: { load: 'no data' } });
+    expect(shown.colours()).toEqual({ db: '#112233', wire: '#8e8e8e' });
+
+    mount.setLive(live({ web: { cpu: '96%' }, wire: { load: '3%' } }, { web: '#ff0000' }));
+    expect(shown.labels()).toEqual({ web: { cpu: '96%' }, wire: { load: '3%' } });
+    expect(shown.colours()).toEqual({ web: '#ff0000', db: '#112233' });
+  });
+
+  it("gives an object back the diagram's own colour, without having changed the parsed map", async () => {
+    const { mount, shown } = await drawn();
+    const before = JSON.stringify(states[0].drawn?.map);
+
+    mount.setLive(live({}, { db: '#ff0000' }));
+    expect(shown.colours()).toMatchObject({ db: '#ff0000' });
+    expect(JSON.stringify(states[0].drawn?.map)).toBe(before);
+
+    mount.setLive(live({}));
+    expect(shown.colours()).toEqual({ db: '#112233' });
+  });
+
+  it('takes a value off when its binding is gone, and shows it when it returns', async () => {
+    const { mount, shown } = await drawn();
+    const both = live({ web: { cpu: '1', mem: '2' }, db: { cpu: '3' } });
+    mount.setLive(both);
+    mount.setLive(live({ web: { mem: '2' } }));
+    expect(shown.labels()).toEqual({ web: { mem: '2' } });
+
+    mount.setLive(both);
+    expect(shown.labels()).toEqual({ web: { cpu: '1', mem: '2' }, db: { cpu: '3' } });
+  });
+
+  it('ignores ids that are not in the diagram', async () => {
+    const { mount, shown } = await drawn();
+    mount.setLive(live({ gone: { cpu: '1' }, web: { cpu: '2' } }, { gone: '#ff0000' }));
+
+    expect(shown.labels()).toEqual({ web: { cpu: '2' } });
+    expect(shown.colours()).toEqual({ db: '#112233' });
+  });
+
+  it('refreshes in the view that is there, leaving the camera alone', async () => {
+    const { mount, shown } = await drawn();
+    const camera = { panX: 1, panY: 2, zoom: 3, yaw: 4 };
+    shown.drag(camera);
+    const published = states.length;
+
+    mount.setLive(live({ web: { cpu: '1' } }, { web: '#ff0000' }));
+    mount.setLive(live({ web: { cpu: '2' } }));
+
+    expect(drawings).toHaveLength(1);
+    expect(shown.view.dispose).not.toHaveBeenCalled();
+    expect(shown.camera()).toEqual(camera);
+    expect(states).toHaveLength(published);
+  });
+
+  it('has Mariner draw once for each refresh, and not at all when nothing changed', async () => {
+    const { mount, shown } = await drawn();
+    mount.setLive(live({ web: { cpu: '1', mem: '5' } }, { web: '#ff0000' }));
+    const first = shown.redraws();
+
+    mount.setLive(live({ web: { cpu: '1', mem: '5' } }, { web: '#ff0000' }));
+    expect(first).toBe(1);
+    expect(shown.redraws()).toBe(1);
+
+    mount.setLive(live({ web: { cpu: '2', mem: '6' } }, { web: '#ff0000' }));
+    expect(shown.redraws()).toBe(2);
+  });
+
+  it('puts the values on a diagram drawn after they came, before it is on show', async () => {
+    const mount = createMount();
+    mount.setLive(live({ web: { cpu: '95%' } }, { web: '#ff0000' }));
+    mount.setSource(SOURCE);
+    const first = await drawing(0);
+    await first.succeed();
+    expect(first.labels()).toEqual({ web: { cpu: '95%' } });
+
+    mount.setSource(SOURCE, { renderer: 'sketch' });
+    const second = await drawing(1);
+    mount.setLive(live({ web: { cpu: '96%' } }, { web: '#00ff00' }));
+    await second.succeed();
+    expect(second.labels()).toEqual({ web: { cpu: '96%' } });
+    expect(second.colours()).toMatchObject({ web: '#00ff00' });
   });
 });

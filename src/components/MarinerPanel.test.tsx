@@ -1,7 +1,15 @@
 import React from 'react';
-import { render as renderDiagram, type Camera, type View } from 'mariner-js';
+import { render as renderDiagram, type Camera, type MarinerMap, type View } from 'mariner-js';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createTheme, ThemeContext, type PanelProps } from '@grafana/data';
+import {
+  createTheme,
+  FieldType,
+  getDisplayProcessor,
+  LoadingState,
+  ThemeContext,
+  toDataFrame,
+  type PanelProps,
+} from '@grafana/data';
 import { type MarinerOptions } from '../types';
 import { MarinerPanel } from './MarinerPanel';
 
@@ -15,10 +23,17 @@ let camera: Camera | undefined;
 /** Moves the camera as the user's mouse does. */
 let drag: (camera: Camera) => void;
 
-const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}) => {
-  const options: MarinerOptions = { source, renderer: '', ...more };
-  const props = { options, onOptionsChange, width, height: 300 } as unknown as PanelProps<MarinerOptions>;
-  return <MarinerPanel {...props} />;
+/** The text of each metric Mariner was last told to show, by object, and the body colours. */
+let sent: Record<string, Record<string, unknown>>;
+let bodies: Record<string, string | undefined>;
+
+const NO_QUERY = { state: LoadingState.Done, series: [] };
+
+const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}, data: object = NO_QUERY) => {
+  const options: MarinerOptions = { source, renderer: '', bindings: [], ...more };
+  const fieldConfig = { defaults: {}, overrides: [] };
+  const props = { options, onOptionsChange, width, height: 300, data, fieldConfig };
+  return <MarinerPanel {...(props as unknown as PanelProps<MarinerOptions>)} />;
 };
 
 /** What is drawn, without the toolbar and messages over it. */
@@ -28,6 +43,8 @@ beforeEach(() => {
   dispose.mockClear();
   onOptionsChange.mockClear();
   camera = undefined;
+  sent = {};
+  bodies = {};
   jest
     .mocked(renderDiagram)
     .mockReset()
@@ -42,7 +59,15 @@ beforeEach(() => {
           listener(next);
         };
       };
-      return { dispose, setCamera, on } as unknown as View;
+      const setMap = ({ nodes }: MarinerMap) => {
+        bodies = Object.fromEntries(nodes.map(({ id, colors }) => [id, colors?.body]));
+        sent = Object.fromEntries(
+          nodes.flatMap(({ id, live }) =>
+            live ? [[id, Object.fromEntries(Object.entries(live).map(([name, { value }]) => [name, value]))]] : []
+          )
+        );
+      };
+      return { dispose, setCamera, on, setMap } as unknown as View;
     });
 });
 
@@ -80,10 +105,10 @@ describe('MarinerPanel', () => {
     ['light', false, '#ffffff'],
     ['dark', true, '#111217'],
   ] as const)('puts the %s theme behind the diagram (transparent panel: %s)', async (mode, transparent, colour) => {
-    const props = { options: { source: 'server web' }, width: 400, height: 300, transparent };
+    const { props } = panel('server web');
     render(
       <ThemeContext.Provider value={createTheme({ colors: { mode } })}>
-        <MarinerPanel {...(props as PanelProps<MarinerOptions>)} />
+        <MarinerPanel {...props} transparent={transparent} />
       </ThemeContext.Provider>
     );
 
@@ -158,7 +183,12 @@ describe('the camera toolbar', () => {
 
     fireEvent.click(button('Save view'));
     expect(onOptionsChange).toHaveBeenCalledTimes(1);
-    expect(onOptionsChange).toHaveBeenCalledWith({ source: 'server web', renderer: '', camera: moved });
+    expect(onOptionsChange).toHaveBeenCalledWith({
+      source: 'server web',
+      renderer: '',
+      bindings: [],
+      camera: moved,
+    });
 
     rerender(panel('server web', 400, { camera: moved }));
     expect(camera).toEqual(moved);
@@ -221,5 +251,57 @@ describe('the camera toolbar', () => {
     act(() => drag(moved));
     rerender(panel('server web', 500));
     expect(camera).toEqual(moved);
+  });
+});
+
+describe('live values', () => {
+  const SOURCE = 'server web\nserver db';
+  const bind = (objectId: string) => ({ objectId, labelName: 'instance', labelValue: '', metric: 'cpu' });
+  const bindings = [bind('web'), bind('db'), bind('gone')];
+  const series = (instance: string, value: number) => {
+    const frame = toDataFrame({
+      refId: 'A',
+      fields: [
+        { name: 'Time', type: FieldType.time, values: [1] },
+        { name: 'Value', type: FieldType.number, values: [value], labels: { instance }, config: { unit: 'percent' } },
+      ],
+    });
+    // Grafana does this to every field before a panel gets it.
+    frame.fields.forEach((field) => (field.display = getDisplayProcessor({ field, theme: createTheme() })));
+    return frame;
+  };
+  const done = (...frames: unknown[]) => ({ state: LoadingState.Done, series: frames });
+
+  it('puts the value of each binding on its object, and follows each refresh without drawing anew', async () => {
+    const { rerender } = render(panel(SOURCE, 400, { bindings }, done(series('web', 20))));
+    await waitFor(() => expect(sent).toEqual({ web: { cpu: '20%' }, db: { cpu: 'no data' } }));
+    expect(bodies).toEqual({ web: undefined, db: expect.stringMatching(/^#/) });
+    act(() => drag({ panX: 1, panY: 2, zoom: 3, yaw: 4 }));
+
+    rerender(panel(SOURCE, 400, { bindings }, done(series('web', 30), series('db', 40))));
+    expect(sent).toEqual({ web: { cpu: '30%' }, db: { cpu: '40%' } });
+    expect(bodies).toEqual({ web: undefined, db: undefined });
+    expect(renderDiagram).toHaveBeenCalledTimes(1);
+    expect(camera).toEqual({ panX: 1, panY: 2, zoom: 3, yaw: 4 });
+  });
+
+  it('follows the objects when the source changes', async () => {
+    const data = done(series('web', 20), series('api', 50));
+    const both = [bind('web'), bind('api')];
+    const { rerender } = render(panel(SOURCE, 400, { bindings: both }, data));
+    await waitFor(() => expect(sent).toEqual({ web: { cpu: '20%' } }));
+
+    rerender(panel('server web\nserver api', 400, { bindings: both }, data));
+    await waitFor(() => expect(sent).toEqual({ web: { cpu: '20%' }, api: { cpu: '50%' } }));
+  });
+
+  it('does not call it missing data while the first query is still running', async () => {
+    const loading = { state: LoadingState.Loading, series: [] };
+    const { rerender } = render(panel(SOURCE, 400, { bindings }, loading));
+    await screen.findByRole('button', { name: 'Save view' });
+    expect(sent).toEqual({});
+
+    rerender(panel(SOURCE, 400, { bindings }, done()));
+    expect(sent).toEqual({ web: { cpu: 'no data' }, db: { cpu: 'no data' } });
   });
 });

@@ -1,0 +1,175 @@
+import React, { useId, useMemo } from 'react';
+import { css } from '@emotion/css';
+import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
+import { Button, Combobox, Field, Icon, IconButton, Input, useStyles2 } from '@grafana/ui';
+import { type Aggregation, type Binding } from '../mapping/binding';
+import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
+import { type DiagramObject } from '../mariner/diagramObjects';
+import { type MarinerOptions } from '../types';
+import { ObjectSelect } from './ObjectSelect';
+import { useDiagramObjects } from './useDiagramObjects';
+
+type Props = StandardEditorProps<Binding[], unknown, MarinerOptions>;
+
+const AGGREGATIONS: Array<{ value: Aggregation; label: string }> = [
+  { value: 'last', label: 'Last' },
+  { value: 'mean', label: 'Mean' },
+  { value: 'max', label: 'Max' },
+  { value: 'sum', label: 'Sum' },
+];
+
+/** The binding table: which series feed which objects. */
+export const BindingsEditor = ({ value: bindings = [], onChange, context: { data, options } }: Props) => {
+  const styles = useStyles2(getStyles);
+  const objects = useDiagramObjects(options?.source ?? '');
+  const refIds = [...new Set(data.flatMap(({ refId }) => refId ?? []))];
+  const warnings = useMemo(
+    () =>
+      objects
+        ? mapBindings(
+            objects.map(({ id }) => id),
+            bindings,
+            data
+          ).warnings
+        : [],
+    [objects, bindings, data]
+  );
+
+  const add = () => {
+    const labelName = bindings.at(-1)?.labelName ?? 'instance';
+    onChange([
+      ...bindings,
+      { objectId: '', labelName, labelValue: '', refId: '', metric: 'value', aggregation: 'last' },
+    ]);
+  };
+
+  return (
+    <div className={styles.table}>
+      {bindings.map((binding, index) => (
+        <BindingRow
+          key={index}
+          number={index + 1}
+          binding={binding}
+          objects={objects ?? []}
+          refIds={refIds}
+          warning={warnings.find(({ row }) => row === index)}
+          onChange={(changed) => onChange(bindings.map((other, i) => (i === index ? changed : other)))}
+          onRemove={() => onChange(bindings.filter((_, i) => i !== index))}
+        />
+      ))}
+      <div>
+        <Button icon="plus" size="sm" variant="secondary" onClick={add}>
+          Add binding
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+interface RowProps {
+  number: number;
+  binding: Binding;
+  objects: readonly DiagramObject[];
+  refIds: readonly string[];
+  warning?: BindingWarning;
+  onChange: (binding: Binding) => void;
+  onRemove: () => void;
+}
+
+const BindingRow = ({ number, binding, objects, refIds, warning, onChange, onRemove }: RowProps) => {
+  const styles = useStyles2(getStyles);
+  const id = useId();
+  const change = (changes: Partial<Binding>) => onChange({ ...binding, ...changes });
+
+  return (
+    <div role="group" aria-label={`Binding ${number}`} className={styles.row}>
+      <Field label="Object" noMargin>
+        <ObjectSelect
+          id={`${id}-object`}
+          objects={objects}
+          value={binding.objectId}
+          onChange={(objectId) => change({ objectId })}
+        />
+      </Field>
+      <Field label="Metric" noMargin>
+        <TextInput id={`${id}-metric`} value={binding.metric} onCommit={(metric) => change({ metric })} />
+      </Field>
+      <Field label="Label" noMargin>
+        <TextInput id={`${id}-label`} value={binding.labelName} onCommit={(labelName) => change({ labelName })} />
+      </Field>
+      <Field label="Label value" noMargin>
+        <TextInput
+          id={`${id}-label-value`}
+          value={binding.labelValue}
+          placeholder={binding.objectId}
+          onCommit={(labelValue) => change({ labelValue })}
+        />
+      </Field>
+      <Field label="Query" noMargin>
+        <Combobox
+          id={`${id}-query`}
+          options={[{ value: '', label: 'All queries' }, ...refIds.map((refId) => ({ value: refId, label: refId }))]}
+          value={binding.refId ?? ''}
+          onChange={({ value }) => change({ refId: value })}
+        />
+      </Field>
+      <Field label="Combine series" noMargin>
+        <Combobox
+          id={`${id}-aggregation`}
+          options={AGGREGATIONS}
+          value={binding.aggregation ?? 'last'}
+          onChange={({ value }) => change({ aggregation: value })}
+        />
+      </Field>
+      {warning && (
+        <div role="status" className={styles.warning}>
+          <Icon name="exclamation-triangle" /> {describeWarning(warning)}
+        </div>
+      )}
+      <IconButton name="trash-alt" tooltip="Remove binding" className={styles.remove} onClick={onRemove} />
+    </div>
+  );
+};
+
+interface TextInputProps {
+  id: string;
+  value: string;
+  placeholder?: string;
+  onCommit: (value: string) => void;
+}
+
+/** Applies its text on Enter or when it is left, because every change to an option draws the panel again. */
+const TextInput = ({ id, value, placeholder, onCommit }: TextInputProps) => (
+  <Input
+    // The value can also change from outside, as when an edit is undone.
+    key={value}
+    id={id}
+    defaultValue={value}
+    placeholder={placeholder}
+    onBlur={({ currentTarget }) => currentTarget.value !== value && onCommit(currentTarget.value)}
+    onKeyDown={({ key, currentTarget }) => key === 'Enter' && currentTarget.blur()}
+  />
+);
+
+const describeWarning = ({ type, binding }: BindingWarning): string => {
+  const { objectId, labelName, labelValue, refId } = binding;
+  if (type === 'unknown-object') {
+    return objectId ? `"${objectId}" is not in the diagram` : 'Choose an object';
+  }
+  return `No series${refId ? ` from query ${refId}` : ''} has ${labelName} = "${labelValue || objectId}"`;
+};
+
+const getStyles = (theme: GrafanaTheme2) => ({
+  table: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
+  row: css({
+    position: 'relative',
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: theme.spacing(1),
+    padding: theme.spacing(1),
+    border: `1px solid ${theme.colors.border.weak}`,
+    borderRadius: theme.shape.radius.default,
+  }),
+  warning: css({ gridColumn: '1 / -1', color: theme.colors.warning.text }),
+  remove: css({ position: 'absolute', top: theme.spacing(1), right: theme.spacing(0.5) }),
+});

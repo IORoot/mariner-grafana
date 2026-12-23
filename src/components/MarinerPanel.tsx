@@ -1,15 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
-import { colorManipulator, type GrafanaTheme2, type PanelProps } from '@grafana/data';
+import { colorManipulator, LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
 import { Alert, useStyles2, useTheme2 } from '@grafana/ui';
+import { toLiveState } from '../mapping/liveState';
+import { mapBindings } from '../mapping/mapBindings';
 import { toSavedCamera } from '../mariner/cameraState';
+import { diagramObjects } from '../mariner/diagramObjects';
 import { createMarinerMount, type MarinerMount, type MountState } from '../mariner/marinerMount';
 import { describeProblem, toSourceProblem } from '../mariner/sourceProblem';
 import { type MarinerOptions } from '../types';
 import { CameraToolbar } from './CameraToolbar';
 
-export const MarinerPanel = ({ options, onOptionsChange, width, height, transparent }: PanelProps<MarinerOptions>) => {
-  const { source, renderer, camera } = options;
+export const MarinerPanel = ({
+  options,
+  onOptionsChange,
+  data,
+  fieldConfig,
+  width,
+  height,
+  transparent,
+}: PanelProps<MarinerOptions>) => {
+  const { source, renderer, bindings, camera } = options;
   const styles = useStyles2(getStyles);
   const { canvas, primary } = useTheme2().colors.background;
   // Mariner reads only #rrggbb.
@@ -37,6 +48,23 @@ export const MarinerPanel = ({ options, onOptionsChange, width, height, transpar
   useEffect(() => {
     mount.current?.resized();
   }, [width, height]);
+
+  // The first answer is still on its way, which is not the same as there being no data.
+  const waiting = data.state === LoadingState.Loading && data.series.length === 0;
+  const { noValue } = fieldConfig.defaults;
+  const live = useMemo(() => {
+    if (!drawn || waiting) {
+      return undefined;
+    }
+    const ids = diagramObjects(drawn.map).map(({ id }) => id);
+    return toLiveState(mapBindings(ids, bindings, data.series).results, noValue || undefined);
+  }, [drawn, waiting, bindings, data.series, noValue]);
+
+  useEffect(() => {
+    if (live) {
+      mount.current?.setLive(live);
+    }
+  }, [live]);
 
   const saveView = () => {
     const current = mount.current?.camera();
