@@ -40,7 +40,8 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         id: 'links',
         path: 'links',
         name: 'Data links',
-        description: 'What a click on an object opens. A URL can have dashboard variables in it, such as ${name}.',
+        description:
+          'What a click on an object opens. A URL can have dashboard variables in it, such as ${name}, and ${object} for the id of the object.',
         editor: LinksEditor,
         defaultValue: [],
       })

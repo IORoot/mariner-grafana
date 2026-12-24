@@ -7,7 +7,7 @@ const variables =
   (text, _scopedVars, format) =>
     text.replace('${host}', format === 'percentencode' ? encodeURIComponent(host) : host).replace('${host:raw}', host);
 
-const destination = (url: string, host = 'web 1&2') => linkDestination(url, variables(host));
+const destination = (url: string, host = 'web 1&2') => linkDestination(url, 'web', variables(host));
 
 const grafanaAt = (appSubUrl: string) =>
   locationUtil.initialize({

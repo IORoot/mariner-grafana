@@ -108,7 +108,6 @@ const BindingRow = ({
         <ObjectSelect
           id={`${id}-object`}
           objects={objects}
-          offerAll
           value={binding.objectId}
           onChange={(objectId) => change({ objectId })}
         />

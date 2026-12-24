@@ -41,6 +41,24 @@ describe('LinksEditor', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ ...web, objectId: 'db' }]));
   });
 
+  it('offers all objects first, and stores them as "*"', async () => {
+    render(editor([web]));
+    fireEvent.click(row(1).getByLabelText('Object'));
+    const [first] = await screen.findAllByRole('option');
+    expect(first).toHaveTextContent('All objects');
+    fireEvent.click(first);
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ ...web, objectId: '*' }]));
+  });
+
+  it('warns of a second link for all objects, but not of the first', async () => {
+    const all = { ...web, objectId: '*' };
+    render(editor([web, all, all]));
+    expect(await row(3).findByRole('status')).toHaveTextContent(
+      'All objects have a link already, which is the one that opens'
+    );
+    expect(row(2).queryByRole('status')).not.toBeInTheDocument();
+  });
+
   it('sets the URL when it is left, and whether to open a new tab', () => {
     render(editor([web, web]));
     const url = row(2).getByLabelText('URL');
