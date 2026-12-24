@@ -20,6 +20,18 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
   })
   .setPanelOptions((builder) =>
     builder
+      .addSelect({
+        path: 'renderer',
+        name: 'Renderer',
+        description: 'The style the diagram is drawn in',
+        defaultValue: '',
+        settings: {
+          options: [
+            { value: '', label: "Use the diagram's own" },
+            ...rendererNames().map((name) => ({ value: name, label: name })),
+          ],
+        },
+      })
       .addCustomEditor({
         id: 'source',
         path: 'source',
@@ -57,17 +69,5 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         name: 'Labels',
         description: 'Show names and live values on the diagram',
         defaultValue: true,
-      })
-      .addSelect({
-        path: 'renderer',
-        name: 'Renderer',
-        description: 'The style the diagram is drawn in',
-        defaultValue: '',
-        settings: {
-          options: [
-            { value: '', label: "Use the diagram's own" },
-            ...rendererNames().map((name) => ({ value: name, label: name })),
-          ],
-        },
       })
   );
