@@ -32,7 +32,7 @@ Every setting and control of the Mariner panel. For how to connect data, see [Us
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Object**          | The id of an object, area or connection. Each can have one link. Or [**All objects**](./bulk-import.md#one-data-link-for-all-objects), for those without a link of their own.   |
 | **URL**             | A web address, or a path in Grafana such as `/d/abc123/servers?var-host=web-1`. It can contain dashboard variables, such as `${env}`, and `${object}` for the id of the object. A dashboard variable that is itself named `object` cannot be used here. |
-| **New tab**         | Opens the link in a new tab. Cmd+click or Ctrl+click always does.                                                                                                               |
+| **Open in new tab** | Opens the link in a new tab. Cmd+click or Ctrl+click always does.                                                                                                               |
 
 ### Buttons under the lists
 
@@ -44,9 +44,9 @@ Every setting and control of the Mariner panel. For how to connect data, see [Us
 | **Import**                          | Adds and updates rows from CSV or JSON. See [Bulk import](./bulk-import.md#import-a-file).                                      |
 | **Export**                          | Downloads the rows as CSV or JSON, or [a row for every object](./bulk-import.md#start-from-your-own-map) if there are none yet. |
 
-Each binding is one line, such as `web-1:cpu > instance:10.0.0.5:9100`: the object, the metric, the label and its value. Select it to open or close its fields.
+Each binding is one line, such as `web-1:cpu > instance:10.0.0.5:9100`: the object, the metric, the label and its value. Each data link is one too, such as `db-1 → /explore`: the object and the URL. Select a line to open or close its fields.
 
-A list of more than 20 rows has [a search box and a **Problems only** filter](./bulk-import.md#find-a-row-in-a-long-list). Data links are then one line each too.
+A list of more than 20 rows has [a search box and a **Problems only** filter](./bulk-import.md#find-a-row-in-a-long-list).
 
 ### Renderers
 

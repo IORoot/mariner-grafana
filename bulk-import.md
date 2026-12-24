@@ -152,6 +152,6 @@ If nothing in the file can be used, the message says why, such as `There is no "
 
 ## Find a row in a long list
 
-Each binding is one line, and so is each data link once there are more than 20. Select a line to edit it.
+Each binding and each data link is one line. Select a line to edit it.
 
 A list of more than 20 rows also has a search box and a filter. Use the search box to find an object, or tick **Problems only** to see just the rows with a warning.
