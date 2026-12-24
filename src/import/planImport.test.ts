@@ -162,6 +162,24 @@ describe('planImport', () => {
     });
   });
 
+  it('removes nothing when it cannot tell which binding a faulty row is for, and says why', () => {
+    const current = [made('web'), made('db')];
+    const warnings = (place: string) => [
+      `Nothing is removed, because it is not clear which binding is meant here: ${place}`,
+    ];
+    expect(plan('label,object\na,b,web\nx,db\ny,', current, true)).toMatchObject({
+      list: [made('web'), made('db', { labelName: 'x' })],
+      removed: 0,
+      warnings: warnings('Line 2, Line 4'),
+    });
+    expect(plan(json({ object: 'db' }, 7, { object: 'web', metric: [] }), current, true)).toMatchObject({
+      list: current,
+      warnings: warnings('Row 2, Row 3'),
+    });
+    // Without a row to remove there is nothing to say.
+    expect(plan('label,object\na,b,web\nx,db', current).warnings).toEqual([]);
+  });
+
   it('uses the last of two rows for the same binding, and says so', () => {
     expect(plan('object,query\nweb,A\nweb,B')).toMatchObject({
       list: [made('web', { refId: 'B' })],

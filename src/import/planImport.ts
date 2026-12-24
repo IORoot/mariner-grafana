@@ -56,10 +56,16 @@ export function planImport<T extends { objectId: string }>(
 
   const usable = new Map<string, { place: string; item: Partial<T> }>();
   const inFile = new Set<string>();
+  /** Where the rows are that could be for any row of the list. */
+  const unplaced: string[] = [];
   for (const row of table.rows) {
-    const { item, faults } = readRow(row, columns);
+    const { item, faults, isPlaced } = readRow(row, columns, format.matchOn);
     const key = keyOf(format, item);
-    inFile.add(key);
+    if (isPlaced) {
+      inFile.add(key);
+    } else {
+      unplaced.push(row.place);
+    }
     if (faults.length > 0) {
       plan.faulty.push(`${row.place}: ${faults.join(', ')}`);
       continue;
@@ -98,7 +104,13 @@ export function planImport<T extends { objectId: string }>(
     return { ...item, ...changes };
   });
   // A faulty row is still in the file, so a mistake in it does not remove the row it is for.
-  const kept = replace ? list.filter((item) => inFile.has(keyOf(format, item))) : list;
+  let kept = replace ? list.filter((item) => inFile.has(keyOf(format, item))) : list;
+  if (unplaced.length > 0 && kept.length < list.length) {
+    kept = list;
+    plan.warnings.push(
+      `Nothing is removed, because it is not clear which ${format.rowName} is meant here: ${unplaced.join(', ')}`
+    );
+  }
   plan.removed = list.length - kept.length;
   const defaults = Object.fromEntries(
     columns.filter(({ jsonOnly }) => !jsonOnly).map(({ key, fallback }) => [key, fallback])
@@ -120,12 +132,13 @@ function tableProblem<T>(table: Table, columns: ReadonlyArray<Column<T>>): strin
   return missing && `There is no "${missing.name}" column`;
 }
 
-/** The settings a row has a column for, and what is wrong with it. */
-function readRow<T>({ values, fault }: TableRow, columns: ReadonlyArray<Column<T>>) {
+/** The settings a row has a column for, what is wrong with it, and whether it is clear which row of the list it is for. */
+function readRow<T>({ values, fault }: TableRow, columns: ReadonlyArray<Column<T>>, matchOn: ListFormat<T>['matchOn']) {
   const item: Partial<T> = {};
   const faults = fault ? [fault] : [];
+  let isPlaced = !fault;
   if (fault && values.size === 0) {
-    return { item, faults };
+    return { item, faults, isPlaced };
   }
   for (const { name, key, fallback, read } of columns) {
     const value = values.get(name);
@@ -134,14 +147,16 @@ function readRow<T>({ values, fault }: TableRow, columns: ReadonlyArray<Column<T
         item[key] = read(value);
       } catch (error) {
         faults.push(`${name} ${(error as Error).message}`);
+        isPlaced &&= !matchOn.includes(key);
       }
     } else if (fallback === undefined) {
       faults.push(`no ${name}`);
+      isPlaced &&= !matchOn.includes(key);
     } else if (values.has(name)) {
       item[key] = fallback;
     }
   }
-  return { item, faults };
+  return { item, faults, isPlaced };
 }
 
 const sameSetting = <T>(a: Partial<T>, b: Partial<T>, column: Column<T>): boolean =>
