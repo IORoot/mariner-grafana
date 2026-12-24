@@ -132,6 +132,109 @@ describe('BindingsEditor', () => {
     expect(await optionsOf(row(1).getByLabelText('Object'))).toHaveLength(3);
   });
 
+  describe('with more than 20 rows', () => {
+    const many = (count: number): Binding[] =>
+      Array.from({ length: count }, (_, i) => ({ ...web, objectId: i === 6 ? 'gone' : 'web', metric: `m${i + 1}` }));
+    const lines = () => screen.queryAllByRole('button', { expanded: false }).map((line) => line.textContent);
+    const forms = () => screen.queryAllByRole('group').map((form) => form.getAttribute('aria-label'));
+    const line = (name: RegExp) => screen.getByRole('button', { name });
+    const search = (text: string) =>
+      fireEvent.change(screen.getByPlaceholderText('Search bindings'), { target: { value: text } });
+    const scrolled = jest.fn();
+    /** Holds the list as Grafana does. */
+    const Held = ({ initial }: { initial: Binding[] }) => {
+      const [value, setValue] = React.useState(initial);
+      onChange.mockImplementation(setValue);
+      return editor(value);
+    };
+
+    beforeAll(() => {
+      // jsdom has no layout to scroll.
+      Element.prototype.scrollIntoView = function () {
+        scrolled(this.textContent);
+      };
+    });
+    beforeEach(() => scrolled.mockClear());
+    afterEach(() => onChange.mockReset());
+
+    it('shows every form up to 20, and a line for each row above that', async () => {
+      const { rerender } = render(editor(many(20)));
+      expect(forms()).toHaveLength(20);
+      expect(lines()).toEqual([]);
+      expect(screen.queryByPlaceholderText('Search bindings')).not.toBeInTheDocument();
+
+      rerender(editor(many(21)));
+      expect(forms()).toEqual([]);
+      expect(lines()).toHaveLength(21);
+      expect(line(/^web m21$/)).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /^gone m7 Has a problem$/ })).toBeInTheDocument();
+      expect(screen.getAllByLabelText('Has a problem')).toHaveLength(1);
+    });
+
+    it('opens the form of one row at a time, and closes it', () => {
+      render(editor(many(21)));
+      fireEvent.click(line(/m3$/));
+      expect(forms()).toEqual(['Binding 3']);
+      fireEvent.click(line(/m5$/));
+      expect(forms()).toEqual(['Binding 5']);
+      expect(line(/m5$/)).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(line(/m5$/));
+      expect(forms()).toEqual([]);
+    });
+
+    it('finds rows by the text on their line, and those with a problem, and always keeps the open one', async () => {
+      render(editor(many(30)));
+      await screen.findByLabelText('Has a problem');
+      search('WEB m2');
+      expect(lines()).toHaveLength(11);
+      search('gone');
+      expect(lines()).toHaveLength(1);
+      search('nothing');
+      expect(screen.getByText('No rows match')).toBeInTheDocument();
+      search('');
+      fireEvent.click(line(/m3$/));
+      fireEvent.click(screen.getByLabelText('Problems only'));
+      expect(lines()).toHaveLength(1);
+      expect(forms()).toEqual(['Binding 3']);
+      search('nothing');
+      expect(forms()).toEqual(['Binding 3']);
+      expect(lines()).toEqual([]);
+    });
+
+    it('opens an added row and brings it into view, also when it is the one that makes the list long', () => {
+      render(<Held initial={many(20)} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add binding' }));
+      expect(forms()).toEqual(['Binding 21']);
+      expect(scrolled).toHaveBeenLastCalledWith(expect.stringContaining('No object'));
+
+      search('m1');
+      scrolled.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Add binding' }));
+      expect(forms()).toEqual(['Binding 22']);
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens no other row when the open one is removed', () => {
+      render(<Held initial={many(23)} />);
+      fireEvent.click(line(/m3$/));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove binding' }));
+      expect(forms()).toEqual([]);
+      expect(lines()).toHaveLength(22);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith(many(23).filter(({ metric }) => metric !== 'm3'));
+    });
+
+    it('keeps the open row when one above it was removed while the list was short', () => {
+      render(<Held initial={many(19)} />);
+      const add = screen.getByRole('button', { name: 'Add binding' });
+      fireEvent.click(add);
+      fireEvent.click(row(1).getByRole('button', { name: 'Remove binding' }));
+      fireEvent.click(add);
+      fireEvent.click(add);
+      expect(forms()).toEqual(['Binding 21']);
+    });
+  });
+
   describe('the switch of each threshold step', () => {
     const thresholds = (mode = ThresholdsMode.Absolute, ...values: number[]): ThresholdsConfig => ({
       mode,

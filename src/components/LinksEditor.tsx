@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
@@ -6,6 +6,7 @@ import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
+import { RowList } from './RowList';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
 import { useListUpdate } from './useListUpdate';
@@ -14,53 +15,61 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 
 /** The data links: what a click on each object opens. */
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
-  const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
-  const { update, change, remove } = useListUpdate(links, onChange);
+  const warnings = useMemo(() => (objects ? warningsFor(links, objects) : []), [links, objects]);
+  const { open, setOpen, add, change, remove } = useListUpdate(links, onChange);
 
   return (
-    <div className={styles.table}>
-      {links.map((link, index) => (
+    <RowList
+      rowsName="data links"
+      lines={links.map(({ objectId, url }, index) => ({
+        object: objectId,
+        detail: url,
+        hasProblem: Boolean(warnings[index]),
+      }))}
+      open={open}
+      onOpen={setOpen}
+      renderForm={(index) => (
         <LinkRow
-          key={index}
           number={index + 1}
-          link={link}
+          link={links[index]}
           objects={objects ?? []}
-          warning={objects && warningFor(links, index, objects)}
+          warning={warnings[index]}
           onChange={(changes) => change(index, changes)}
           onRemove={() => remove(index)}
         />
-      ))}
-      <div>
+      )}
+      actions={
         <Button
           icon="plus"
           size="sm"
           variant="secondary"
-          onClick={() => update((all) => [...all, { objectId: '', url: '', newTab: false }])}
+          onClick={() => add(() => ({ objectId: '', url: '', newTab: false }))}
         >
           Add data link
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 };
 
-/** Why the link at this index can never open. */
-const warningFor = (
-  links: readonly ObjectLink[],
-  index: number,
-  objects: readonly DiagramObject[]
-): string | undefined => {
-  const { objectId } = links[index];
-  if (!objectId) {
-    return 'Choose an object';
-  }
-  if (!objects.some(({ id }) => id === objectId)) {
-    return `"${objectId}" is not in the diagram`;
-  }
-  return links.findIndex((link) => link.objectId === objectId) < index
-    ? `"${objectId}" has a link already, which is the one that opens`
-    : undefined;
+/** Why each link can never open, or undefined for one that can. */
+const warningsFor = (links: readonly ObjectLink[], objects: readonly DiagramObject[]): Array<string | undefined> => {
+  const known = new Set(objects.map(({ id }) => id));
+  const linked = new Set<string>();
+  return links.map(({ objectId }) => {
+    if (!objectId) {
+      return 'Choose an object';
+    }
+    if (!known.has(objectId)) {
+      return `"${objectId}" is not in the diagram`;
+    }
+    if (linked.has(objectId)) {
+      return `"${objectId}" has a link already, which is the one that opens`;
+    }
+    linked.add(objectId);
+    return undefined;
+  });
 };
 
 interface RowProps {
@@ -112,7 +121,6 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  table: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   row: css({
     position: 'relative',
     display: 'flex',

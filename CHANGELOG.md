@@ -12,3 +12,4 @@
 - Hides or shows the labels with a button on the panel.
 - Switches between the isometric view and the view from above with buttons on the panel.
 - Turns the isometric view by 90° with a button, and tips the objects to face up in the view from above with another.
+- Shows a list of more than 20 bindings or data links as one line per row, with a search box and a filter for problems.

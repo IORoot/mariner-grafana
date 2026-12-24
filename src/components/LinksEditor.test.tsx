@@ -72,4 +72,62 @@ describe('LinksEditor', () => {
     expect(row(4).getByText('"web" has a link already, which is the one that opens')).toBeInTheDocument();
     expect(row(1).queryByRole('status')).not.toBeInTheDocument();
   });
+
+  describe('with more than 20 rows', () => {
+    const many = (count: number): ObjectLink[] =>
+      Array.from({ length: count }, (_, i) => ({ ...web, objectId: i ? `s${i + 1}` : 'gone', url: `/d/${i + 1}` }));
+    const source = `server spare\n${Array.from({ length: 30 }, (_, i) => `server s${i + 1}`).join('\n')}`;
+    const lines = () => screen.queryAllByRole('button', { expanded: false });
+    const forms = () => screen.queryAllByRole('group').map((form) => form.getAttribute('aria-label'));
+    /** Holds the list as Grafana does. */
+    const Held = ({ initial }: { initial: ObjectLink[] }) => {
+      const [value, setValue] = React.useState(initial);
+      onChange.mockImplementation(setValue);
+      return editor(value, source);
+    };
+
+    beforeAll(() => {
+      // jsdom has no layout to scroll.
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+    afterEach(() => onChange.mockReset());
+
+    it('shows every form up to 20, and a line for each row above that', async () => {
+      const { rerender } = render(editor(many(20), source));
+      expect(forms()).toHaveLength(20);
+      expect(lines()).toHaveLength(0);
+
+      rerender(editor(many(21), source));
+      expect(forms()).toEqual([]);
+      expect(lines()).toHaveLength(21);
+      expect(await screen.findByRole('button', { name: 'gone /d/1 Has a problem' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 's21 /d/21' })).toBeInTheDocument();
+    });
+
+    it('finds a row by its URL or its problem, and keeps it open while it is put right', async () => {
+      render(<Held initial={many(30)} />);
+      await screen.findByLabelText('Has a problem');
+      const search = screen.getByPlaceholderText('Search data links');
+      fireEvent.change(search, { target: { value: '/D/30' } });
+      expect(lines()).toHaveLength(1);
+      fireEvent.change(search, { target: { value: '' } });
+
+      fireEvent.click(screen.getByLabelText('Problems only'));
+      expect(lines()).toHaveLength(1);
+      fireEvent.click(lines()[0]);
+      fireEvent.click(row(1).getByLabelText('Object'));
+      fireEvent.click(await screen.findByRole('option', { name: /^spare/ }));
+      await waitFor(() => expect(screen.queryByLabelText('Has a problem')).not.toBeInTheDocument());
+      expect(forms()).toEqual(['Data link 1']);
+    });
+
+    it('opens a row that is added, and no other when it is removed', () => {
+      render(<Held initial={many(25)} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Add data link' }));
+      expect(forms()).toEqual(['Data link 26']);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove data link' }));
+      expect(forms()).toEqual([]);
+      expect(onChange).toHaveBeenLastCalledWith(many(25));
+    });
+  });
 });
