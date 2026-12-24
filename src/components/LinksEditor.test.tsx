@@ -148,4 +148,47 @@ describe('LinksEditor', () => {
       expect(onChange).toHaveBeenLastCalledWith(many(25));
     });
   });
+
+  describe('importing', () => {
+    const paste = (text: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Import data links' }));
+      fireEvent.change(dialog.getByLabelText('Or paste it here'), { target: { value: text } });
+      return dialog;
+    };
+    const apply = () => fireEvent.click(screen.getByRole('button', { name: 'Import rows' }));
+    const db: ObjectLink = { objectId: 'db', url: '/d/db', newTab: true };
+
+    it('shows what pasted text will change, and changes it only once that is confirmed', async () => {
+      render(editor([web, { ...web, objectId: 'gone' }]));
+      await row(2).findByRole('status');
+      const dialog = paste('object,url,new_tab\nweb,/new,\ndb,/d/db,yes\nlater,/d/later,\ndb,,');
+
+      expect(dialog.getByRole('status')).toHaveTextContent('2 new, 1 updated, 0 unchanged, 0 removed, 1 faulty');
+      expect(dialog.getByText('Line 5: no url')).toBeInTheDocument();
+      expect(dialog.getByText('Line 4: "later" is not in the diagram')).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+
+      apply();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith([
+        { ...web, url: '/new' },
+        { ...web, objectId: 'gone' },
+        db,
+        { objectId: 'later', url: '/d/later', newTab: false },
+      ]);
+    });
+
+    it('replaces the list when that is chosen, and closes the open row, as rows can move', () => {
+      Element.prototype.scrollIntoView = jest.fn();
+      render(editor(Array.from({ length: 21 }, (_, index) => ({ ...web, objectId: `s${index}` }))));
+      fireEvent.click(screen.getByRole('button', { name: /^s5 / }));
+      expect(screen.getByRole('group', { name: 'Data link 6' })).toBeInTheDocument();
+      fireEvent.click(paste('object,url,new_tab\ndb,/d/db,yes').getByLabelText('Replace'));
+      apply();
+
+      expect(onChange).toHaveBeenCalledWith([db]);
+      expect(screen.queryByRole('group', { name: 'Data link 6' })).not.toBeInTheDocument();
+    });
+  });
 });

@@ -20,6 +20,8 @@ export interface ListFormat<T> {
   columns: ReadonlyArray<Column<T>>;
   /** The settings that together tell which row of the list a row of the file is for. */
   matchOn: ReadonlyArray<keyof T>;
+  /** Whether the first of several matching rows in the list is the one in use, and not the last. */
+  firstCounts?: boolean;
 }
 
 export const readText = (value: unknown): string => {

@@ -3,9 +3,11 @@ import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
 import { ALL_OBJECTS } from '../allObjects';
+import { linkFormat } from '../import/linkFormat';
 import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
+import { ImportButton } from './ImportButton';
 import { ObjectSelect } from './ObjectSelect';
 import { RowList } from './RowList';
 import { TextInput } from './TextInput';
@@ -18,7 +20,7 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
   const objects = useDiagramObjects(options?.source ?? '');
   const warnings = useMemo(() => (objects ? warningsFor(links, objects) : []), [links, objects]);
-  const { open, setOpen, add, change, remove } = useListUpdate(links, onChange);
+  const { open, setOpen, update, add, change, remove } = useListUpdate(links, onChange);
 
   return (
     <RowList
@@ -41,14 +43,25 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
         />
       )}
       actions={
-        <Button
-          icon="plus"
-          size="sm"
-          variant="secondary"
-          onClick={() => add(() => ({ objectId: '', url: '', newTab: false }))}
-        >
-          Add data link
-        </Button>
+        <>
+          <Button
+            icon="plus"
+            size="sm"
+            variant="secondary"
+            onClick={() => add(() => ({ objectId: '', url: '', newTab: false }))}
+          >
+            Add data link
+          </Button>
+          <ImportButton
+            format={linkFormat}
+            list={links}
+            objects={objects}
+            onImport={(next) => {
+              update(next);
+              setOpen(undefined);
+            }}
+          />
+        </>
       }
     />
   );

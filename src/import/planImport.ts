@@ -84,8 +84,9 @@ export function planImport<T extends { objectId: string }>(
     }
   }
 
-  // Of two rows with the same key the last is the one that counts, in the list as in the file.
-  const indexOfKey = new Map(current.map((item, index) => [keyOf(item), index]));
+  // Of rows in the list with the same key, only the one in use is updated. The last to be set stays in the map.
+  const indexes = current.map((item, index) => [keyOf(item), index] as const);
+  const indexOfKey = new Map(format.firstCounts ? indexes.reverse() : indexes);
   const list = current.map((item, index) => {
     const key = keyOf(item);
     const changes = indexOfKey.get(key) === index ? usable.get(key)?.item : undefined;
