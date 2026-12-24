@@ -103,7 +103,7 @@ Web 1 now shows its CPU use:
 
 ![The panel editor with one binding, and the CPU value under Web 1](/images/tutorial-binding.png)
 
-Add two more bindings in the same way, for `web-2` and `db-1`, both with the metric `cpu`.
+Add two more bindings in the same way, for `web-2` and `db-1`, both with the metric `cpu`. The binding you are not working on closes to one line, such as `web-1:cpu > instance:web-1`. Select the line to open it again.
 
 ## 6. Show percentages
 
@@ -115,7 +115,7 @@ Below that, **Thresholds** already has a red step at 80. That is what turns a ma
 
 1. Under **Data links**, select **Add data link**.
 2. Set **Object** to `db-1`.
-3. Set **URL** to `/explore`, and tick **Open in new tab**.
+3. Set **URL** to `/explore`, and tick **New tab**.
 
 Clicking the database now opens Grafana's Explore page. In your own dashboards, this could be a detailed dashboard for that machine.
 

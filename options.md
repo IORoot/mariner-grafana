@@ -6,32 +6,47 @@ Every setting and control of the Mariner panel. For how to connect data, see [Us
 
 | Option                | What it does                                                                                                                                                                         | Default           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| **Renderer**          | The style the map is drawn in.                                                                                                                                                       | the diagram's own |
 | **Diagram source**    | The map, in [Mariner's text format](https://ioroot.github.io/mariner-docs/syntax/). It is checked while you type, and drawn when you click outside the box or press Cmd+S or Ctrl+S. | a sample map      |
 | **Bindings**          | Which data feeds which object. See [Binding fields](#binding-fields).                                                                                                                | none              |
 | **Data links**        | What a click on an object opens. See [Data link fields](#data-link-fields).                                                                                                          | none              |
 | **Threshold colours** | Lets thresholds colour the objects. When off, every object keeps its own colour, except that objects without data are still grey.                                                    | on                |
 | **Labels**            | Shows names and live values. The **Hide labels** button on the panel changes the same setting.                                                                                       | on                |
-| **Renderer**          | The style the map is drawn in.                                                                                                                                                       | the diagram's own |
 
 ### Binding fields
 
-| Field                     | What it does                                                                                 | Default                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Object**                | The id of an object, area or connection in the diagram.                                      |                                              |
-| **Metric**                | The name shown next to the value. It does not choose the data.                               | `value`                                      |
-| **Label**                 | The label, or table column, that identifies the object.                                      | `instance`, or the same as the binding above |
-| **Label value**           | What the label must be, exactly. Empty means the object's id.                                | empty                                        |
-| **Query**                 | Look only in this query.                                                                     | All queries                                  |
-| **Combine series**        | How several matching series become [one number](./live-data.md#several-series-for-one-object). | Last                                         |
-| **Colour from threshold** | Which threshold steps [colour the object](./live-data.md#colours).                             | the top step                                 |
+| Field                     | What it does                                                                                                                | Default                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Object**                | The id of an object, area or connection in the diagram, or [**All objects**](./bulk-import.md#one-binding-for-all-objects). |                                              |
+| **Metric**                | The name shown next to the value. It does not choose the data.                                                              | `value`                                      |
+| **Label**                 | The label, or table column, that identifies the object.                                                                     | `instance`, or the same as the binding above |
+| **Label value**           | What the label must be, exactly. Empty means the object's id. Not there for **All objects**.                                | empty                                        |
+| **Show "no data"**        | Only for **All objects**: marks the objects without a matching series as having no data.                                    | off                                          |
+| **Query**                 | Look only in this query.                                                                                                    | All queries                                  |
+| **Combine series**        | How several matching series become [one number](./live-data.md#several-series-for-one-object).                              | Last                                         |
+| **Colour from threshold** | Which threshold steps [colour the object](./live-data.md#colours).                                                          | the top step                                 |
 
 ### Data link fields
 
-| Field               | What it does                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Object**          | The id of an object, area or connection. Each can have one link.                                                                      |
-| **URL**             | A web address, or a path in Grafana such as `/d/abc123/servers?var-host=web-1`. It can contain dashboard variables, such as `${env}`. |
-| **Open in new tab** | Opens the link in a new tab. Cmd+click or Ctrl+click always does.                                                                     |
+| Field               | What it does                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Object**          | The id of an object, area or connection. Each can have one link. Or [**All objects**](./bulk-import.md#one-data-link-for-all-objects), for those without a link of their own.   |
+| **URL**             | A web address, or a path in Grafana such as `/d/abc123/servers?var-host=web-1`. It can contain dashboard variables, such as `${env}`, and `${object}` for the id of the object. A dashboard variable that is itself named `object` cannot be used here. |
+| **New tab**         | Opens the link in a new tab. Cmd+click or Ctrl+click always does.                                                                                                               |
+
+### Buttons under the lists
+
+**Bindings** and **Data links** each have these:
+
+| Button                              | What it does                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Add binding** / **Add data link** | Adds one row.                                                                                                                   |
+| **Import**                          | Adds and updates rows from CSV or JSON. See [Bulk import](./bulk-import.md#import-a-file).                                      |
+| **Export**                          | Downloads the rows as CSV or JSON, or [a row for every object](./bulk-import.md#start-from-your-own-map) if there are none yet. |
+
+Each binding is one line, such as `web-1:cpu > instance:10.0.0.5:9100`: the object, the metric, the label and its value. Select it to open or close its fields.
+
+A list of more than 20 rows has [a search box and a **Problems only** filter](./bulk-import.md#find-a-row-in-a-long-list). Data links are then one line each too.
 
 ### Renderers
 
