@@ -265,6 +265,25 @@ describe('BindingsEditor', () => {
       expect(scrolled).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps the open row in view when its form grows, but not once it is closed', () => {
+      const grow: Array<() => void> = [];
+      const observer = jest.spyOn(window, 'ResizeObserver').mockImplementation((callback) => {
+        const made = { observe: () => grow.push(() => callback([], made)), unobserve: () => {}, disconnect: () => {} };
+        return made;
+      });
+      render(<Held initial={many(21)} />);
+      fireEvent.click(line(/m3$/));
+      scrolled.mockClear();
+      grow.forEach((tell) => tell());
+      expect(scrolled).toHaveBeenLastCalledWith(expect.stringMatching(/^web m3/));
+
+      fireEvent.click(line(/m3$/));
+      scrolled.mockClear();
+      grow.forEach((tell) => tell());
+      expect(scrolled).not.toHaveBeenCalled();
+      observer.mockRestore();
+    });
+
     it('opens no other row when the open one is removed', () => {
       render(<Held initial={many(23)} />);
       fireEvent.click(line(/m3$/));

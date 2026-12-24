@@ -74,9 +74,9 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
           onChange={({ currentTarget }) => setProblemsOnly(currentTarget.checked)}
         />
       </div>
-      <div>
+      <div className={styles.lines}>
         {shown.map(({ object, detail, hasProblem, index }) => (
-          <div key={index} ref={index === open ? scrollIntoView : undefined}>
+          <div key={index}>
             <button
               type="button"
               className={styles.line}
@@ -93,7 +93,7 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
                 <span className={styles.noProblem} />
               )}
             </button>
-            {index === open && renderForm(index)}
+            {index === open && <div ref={keepInView}>{renderForm(index)}</div>}
           </div>
         ))}
         {shown.length === 0 && 'No rows match'}
@@ -105,13 +105,23 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
 const nameOf = (object: string) => (object === ALL_OBJECTS ? ALL_OBJECTS_NAME : object || 'No object');
 
 // Not made inside the component, because React calls a new function again on every render.
-const scrollIntoView = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' });
+const keepInView = (form: HTMLElement | null) => {
+  if (form) {
+    // The row, which has its line too. A form that is closed is in none.
+    const scroll = () => form.parentElement?.scrollIntoView({ block: 'nearest' });
+    scroll();
+    // The form of a new binding grows when the panel tells its thresholds.
+    new ResizeObserver(scroll).observe(form);
+  }
+};
 
 const getStyles = (theme: GrafanaTheme2) => {
   const text = { flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
   return {
     list: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
     actions: css({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1) }),
+    // So that what is below a long list stays near.
+    lines: css({ position: 'relative', maxHeight: 400, overflowY: 'auto' }),
     line: css({
       display: 'flex',
       alignItems: 'center',
