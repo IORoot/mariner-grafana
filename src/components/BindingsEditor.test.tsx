@@ -111,7 +111,7 @@ describe('BindingsEditor', () => {
 
     expect(await optionsOf(row(1).getByLabelText('Query'))).toEqual(['All queries', 'A', 'B']);
     fireEvent.click(screen.getByRole('option', { name: 'B' }));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ ...web, refId: 'B' }]));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ ...web, aggregation: 'max', refId: 'B' }]));
   });
 
   it('warns on the row that names a missing object or has no series, until that is put right', async () => {
