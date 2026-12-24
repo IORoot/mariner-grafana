@@ -8,7 +8,7 @@
 - Saves the view you moved to, opens at it, and resets to it.
 - Shows live values from the panel's queries on the objects they are bound to, and marks bound objects without data.
 - Colours an object from its top threshold step, with a switch for each step of each binding and one for the whole panel.
-- Opens a data link, set per object, when an object or its label is clicked.
+- Opens a data link, set per object, when an object or its label is clicked, also when the label `opens` another diagram.
 - Hides or shows the labels with a button on the panel.
 - Switches between the isometric view and the view from above with buttons on the panel.
 - Turns the isometric view by 90° with a button, and tips the objects to face up in the view from above with another.
