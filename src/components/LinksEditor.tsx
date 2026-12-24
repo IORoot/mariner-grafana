@@ -21,7 +21,7 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
   const objects = useDiagramObjects(options?.source ?? '');
   const warnings = useMemo(() => (objects ? warningsFor(links, objects) : []), [links, objects]);
-  const { open, setOpen, update, add, change, remove } = useListUpdate(links, onChange);
+  const { open, setOpen, replace, add, change, remove } = useListUpdate(links, onChange);
 
   return (
     <RowList
@@ -53,15 +53,7 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
           >
             Add data link
           </Button>
-          <ImportButton
-            format={linkFormat}
-            list={links}
-            objects={objects}
-            onImport={(next) => {
-              update(next);
-              setOpen(undefined);
-            }}
-          />
+          <ImportButton format={linkFormat} list={links} objects={objects} onImport={replace} />
           <ExportMenu format={linkFormat} list={links} objects={objects} />
         </>
       }

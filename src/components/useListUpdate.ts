@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from 'react';
  * Changes a list that Grafana holds. Leaving a text field for a click elsewhere makes two changes, and Grafana can be
  * too late with the value after the first. Without this the second would undo it.
  *
- * It also holds which row is open in a long list, as adding and removing rows changes that. An `update` that moves rows
- * must close it with `setOpen()`.
+ * It also holds which row is open in a long list, as adding and removing rows changes that.
  */
 export const useListUpdate = <T>(list: T[], onChange: (list: T[]) => void) => {
   const latest = useRef(list);
@@ -21,7 +20,11 @@ export const useListUpdate = <T>(list: T[], onChange: (list: T[]) => void) => {
   return {
     open,
     setOpen,
-    update,
+    /** Makes another list of the latest, and closes the open row, as rows can move. */
+    replace: (next: (list: T[]) => T[]) => {
+      update(next);
+      setOpen(undefined);
+    },
     /** Adds the row made from those there are, and opens it. */
     add: (make: (list: T[]) => T) => {
       update((all) => [...all, make(all)]);

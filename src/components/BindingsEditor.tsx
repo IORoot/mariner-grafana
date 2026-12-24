@@ -42,7 +42,7 @@ export const BindingsEditor = ({
   // A row can have two warnings. Reversed, so that the first is the one that stays.
   const warningOfRow = new Map(warnings.map((warning) => [warning.row, warning] as const).reverse());
 
-  const { open, setOpen, update, add, change, remove } = useListUpdate(bindings, onChange);
+  const { open, setOpen, replace, add, change, remove } = useListUpdate(bindings, onChange);
   const addBinding = () =>
     add((all) => {
       const labelName = all.at(-1)?.labelName ?? 'instance';
@@ -76,15 +76,7 @@ export const BindingsEditor = ({
           <Button icon="plus" size="sm" variant="secondary" onClick={addBinding}>
             Add binding
           </Button>
-          <ImportButton
-            format={bindingFormat}
-            list={bindings}
-            objects={objects}
-            onImport={(next) => {
-              update(next);
-              setOpen(undefined);
-            }}
-          />
+          <ImportButton format={bindingFormat} list={bindings} objects={objects} onImport={replace} />
           <ExportMenu format={bindingFormat} list={bindings} objects={objects} />
         </>
       }
