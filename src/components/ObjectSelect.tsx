@@ -6,8 +6,6 @@ import { type DiagramObject } from '../mariner/diagramObjects';
 interface Props {
   id?: string;
   objects: readonly DiagramObject[];
-  /** Whether all objects can be chosen at once, as `ALL_OBJECTS`. */
-  offerAll?: boolean;
   /** The id of the chosen object, or '' for none. It need not be in the diagram. */
   value: string;
   onChange: (objectId: string) => void;
@@ -20,11 +18,11 @@ const ALL_OPTION = {
 };
 
 /** Chooses one object of the diagram by its id. */
-export const ObjectSelect = ({ id, objects, offerAll, value, onChange }: Props) => (
+export const ObjectSelect = ({ id, objects, value, onChange }: Props) => (
   <Combobox
     id={id}
     options={[
-      ...(offerAll ? [ALL_OPTION] : []),
+      ALL_OPTION,
       ...objects.map((object) => ({ value: object.id, label: object.id, description: object.description })),
     ]}
     value={value || null}

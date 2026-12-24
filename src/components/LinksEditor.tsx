@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
+import { ALL_OBJECTS } from '../allObjects';
 import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
@@ -55,7 +56,7 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
 
 /** Why each link can never open, or undefined for one that can. */
 const warningsFor = (links: readonly ObjectLink[], objects: readonly DiagramObject[]): Array<string | undefined> => {
-  const known = new Set(objects.map(({ id }) => id));
+  const known = new Set([ALL_OBJECTS, ...objects.map(({ id }) => id)]);
   const linked = new Set<string>();
   return links.map(({ objectId }) => {
     if (!objectId) {
@@ -65,7 +66,7 @@ const warningsFor = (links: readonly ObjectLink[], objects: readonly DiagramObje
       return `"${objectId}" is not in the diagram`;
     }
     if (linked.has(objectId)) {
-      return `"${objectId}" has a link already, which is the one that opens`;
+      return `${objectId === ALL_OBJECTS ? 'All objects have' : `"${objectId}" has`} a link already, which is the one that opens`;
     }
     linked.add(objectId);
     return undefined;

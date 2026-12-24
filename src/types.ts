@@ -10,7 +10,7 @@ export interface MarinerOptions {
   renderer: string;
   /** Which series feed which objects. A list, because Grafana merges option changes and would bring back deleted keys. */
   bindings: Binding[];
-  /** What a click on an object opens. A list for the same reason. An object has at most one; any further are ignored. */
+  /** What a click on an object opens. A list for the same reason. An object opens its first, or else the first for all objects. */
   links: ObjectLink[];
   /** Whether thresholds may colour objects at all. */
   thresholdColours: boolean;

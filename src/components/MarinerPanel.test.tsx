@@ -10,6 +10,7 @@ import {
   ThresholdsMode,
   toDataFrame,
   type PanelProps,
+  type ScopedVars,
   type ThresholdsConfig,
 } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
@@ -28,6 +29,8 @@ let camera: Camera | undefined;
 let drag: (camera: Camera) => void;
 /** Clicks an object as the user's mouse does, with Cmd or Ctrl held or not. */
 let click: (id: string, held?: boolean) => void;
+/** Puts the user's mouse over an object. */
+let hover: (id: string) => void;
 
 /** The text of each metric Mariner was last told to show, by object, and the body colours. */
 let sent: Record<string, Record<string, unknown>>;
@@ -46,7 +49,12 @@ const panel = (source: string, width = 400, more: Partial<MarinerOptions> = {}, 
     ...more,
   };
   const fieldConfig = { defaults: {}, overrides: [] };
-  const replaceVariables = (text: string) => text.replace('${env}', 'prod');
+  const replaceVariables = (text: string, scoped: ScopedVars = {}, format?: unknown) => {
+    const object = String(scoped.object?.value);
+    return text
+      .replace('${env}', 'prod')
+      .replace('${object}', format === 'percentencode' ? encodeURIComponent(object) : object);
+  };
   const props = { options, onOptionsChange, width, height: 300, data, fieldConfig, replaceVariables };
   return <MarinerPanel {...(props as unknown as PanelProps<MarinerOptions>)} />;
 };
@@ -77,6 +85,7 @@ beforeEach(() => {
         listeners.camera(next);
       };
       click = (id, held) => listeners[held ? 'toggle' : 'click']({ kind: 'node', id });
+      hover = (id) => listeners.hover({ kind: 'node', id });
       const setMap = ({ nodes }: MarinerMap) => {
         bodies = Object.fromEntries(nodes.map(({ id, colors }) => [id, colors?.body]));
         sent = Object.fromEntries(
@@ -494,6 +503,42 @@ describe('data links', () => {
     click(id, true);
     expect(open).not.toHaveBeenCalled();
     expect(at()).toBe('/d/here');
+  });
+
+  describe('for all objects', () => {
+    const source = 'zone dmz {\n  server web\n  mysql db\n}\nweb --> db';
+    const all = link('*', '/d/any?var-host=${object}');
+
+    it.each([
+      ['web', '/d/any?var-host=web'],
+      ['web>db', '/d/any?var-host=web%3Edb'],
+      ['dmz', '/d/here'],
+    ])('open for a click on %s at %s', async (id, place) => {
+      await drawn({ source, links: [all] });
+      click(id);
+      expect(at()).toBe(place);
+    });
+
+    it('give way to the link of the object itself, also that of an area', async () => {
+      await drawn({ source, links: [all, link('web', '/d/own?id=${object}'), link('dmz', '/d/zone')] });
+      click('web');
+      expect(at()).toBe('/d/own?id=web');
+      click('dmz');
+      expect(at()).toBe('/d/zone');
+      click('db');
+      expect(at()).toBe('/d/any?var-host=db');
+    });
+
+    it('show a hand over each object they open for', async () => {
+      await drawn({ source, links: [all] });
+      const cursorOver = (id: string) => {
+        hover(id);
+        const host = screen.getByTestId('mariner-panel').firstElementChild!.firstElementChild as HTMLElement;
+        fireEvent.pointerMove(host);
+        return host.style.cursor;
+      };
+      expect(['web', 'db', 'web>db', 'dmz'].map(cursorOver)).toEqual(['pointer', 'pointer', 'pointer', '']);
+    });
   });
 
   it('goes by the links as they are now, without drawing anew', async () => {
