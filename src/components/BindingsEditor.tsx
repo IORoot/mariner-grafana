@@ -52,9 +52,8 @@ export const BindingsEditor = ({
   return (
     <RowList
       rowsName="bindings"
-      alwaysLines
       lines={bindings.map((binding, index) => ({
-        texts: [summaryOf(binding)],
+        text: summaryOf(binding),
         hasProblem: warningOfRow.has(index),
       }))}
       open={open}

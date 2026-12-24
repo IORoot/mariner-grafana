@@ -3,12 +3,11 @@ import { css, cx } from '@emotion/css';
 import { type GrafanaTheme2 } from '@grafana/data';
 import { Checkbox, FilterInput, Icon, useStyles2 } from '@grafana/ui';
 
-/** A list with more rows than this can be searched, and has a line for each row in place of its form. */
-const MOST_IN_FULL = 20;
+/** A list with more rows than this scrolls and can be searched. */
+const MOST_UNSEARCHED = 20;
 
 export interface RowLine {
-  /** What it says, in one or more columns. */
-  texts: string[];
+  text: string;
   hasProblem: boolean;
 }
 
@@ -17,9 +16,7 @@ interface Props {
   rowsName: string;
   /** What the line of each row says, in the order of the rows. */
   lines: readonly RowLine[];
-  /** Whether a short list has lines too. */
-  alwaysLines?: boolean;
-  /** The index of the row whose form is open, for a list that has lines. */
+  /** The index of the row whose form is open. */
   open?: number;
   onOpen: (index?: number) => void;
   renderForm: (index: number) => ReactNode;
@@ -27,37 +24,33 @@ interface Props {
   actions: ReactNode;
 }
 
-/** The rows of an option editor: a form for each, or a line that opens it. */
-export const RowList = ({ alwaysLines, actions, ...rows }: Props) => {
+/** The rows of an option editor: a line for each, which opens its form. */
+export const RowList = ({ actions, ...rows }: Props) => {
   const styles = useStyles2(getStyles);
 
   return (
     <div className={styles.list}>
-      {alwaysLines || rows.lines.length > MOST_IN_FULL ? (
-        <Lines {...rows} />
-      ) : (
-        rows.lines.map((_, index) => <React.Fragment key={index}>{rows.renderForm(index)}</React.Fragment>)
-      )}
+      <Lines {...rows} />
       <div className={styles.actions}>{actions}</div>
     </div>
   );
 };
 
-const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'alwaysLines' | 'actions'>) => {
+const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actions'>) => {
   const styles = useStyles2(getStyles);
   const [search, setSearch] = useState('');
   const [problemsOnly, setProblemsOnly] = useState(false);
 
-  const isLong = lines.length > MOST_IN_FULL;
+  const isLong = lines.length > MOST_UNSEARCHED;
   const words = search.toLowerCase().split(/\s+/);
   const shown = lines
     .map((line, index) => ({ ...line, index }))
     .filter(
-      ({ texts, hasProblem, index }) =>
+      ({ text, hasProblem, index }) =>
         // The open row stays, or it would vanish while it is being put right.
         !isLong ||
         index === open ||
-        ((hasProblem || !problemsOnly) && words.every((word) => texts.join(' ').toLowerCase().includes(word)))
+        ((hasProblem || !problemsOnly) && words.every((word) => text.toLowerCase().includes(word)))
     );
 
   return (
@@ -81,7 +74,7 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'alway
         </>
       )}
       <div className={cx(isLong && styles.scrolling)}>
-        {shown.map(({ texts, hasProblem, index }) => (
+        {shown.map(({ text, hasProblem, index }) => (
           <div key={index}>
             <button
               type="button"
@@ -90,13 +83,9 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'alway
               onClick={() => onOpen(index === open ? undefined : index)}
             >
               <Icon name={index === open ? 'angle-down' : 'angle-right'} />
-              {texts.map((text, column) => (
-                <React.Fragment key={column}>
-                  <span className={styles.text} title={text}>
-                    {text}
-                  </span>{' '}
-                </React.Fragment>
-              ))}
+              <span className={styles.text} title={text}>
+                {text}
+              </span>{' '}
               {hasProblem ? (
                 <span role="img" aria-label="Has a problem" className={styles.problem}>
                   <Icon name="exclamation-triangle" />
@@ -147,7 +136,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    '& ~ &': { color: theme.colors.text.secondary },
   }),
   // As wide as the icon, so that the columns line up.
   noProblem: css({ width: 16 }),
