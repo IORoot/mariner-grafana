@@ -13,16 +13,40 @@ const editor = (value: ObjectLink[], source = SOURCE) => {
   const props = { value, onChange, context: { data: [], options: { source } } };
   return <LinksEditor {...(props as unknown as StandardEditorProps<ObjectLink[], unknown, MarinerOptions>)} />;
 };
-const row = (number: number) => within(screen.getByRole('group', { name: `Data link ${number}` }));
+const buttons = () =>
+  screen.queryAllByRole('button').filter((button) => button.matches('[aria-expanded]:not([aria-haspopup])'));
+/** The form of a row, which this opens if it is closed. */
+const row = (number: number) => {
+  const name = `Data link ${number}`;
+  if (!screen.queryByRole('group', { name })) {
+    fireEvent.click(buttons()[number - 1]);
+  }
+  return within(screen.getByRole('group', { name }));
+};
 
 beforeAll(() => {
   // The dropdown only makes the options that fit, and jsdom has no layout.
   jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  // jsdom has no layout to scroll.
+  Element.prototype.scrollIntoView = jest.fn();
 });
 afterAll(() => jest.restoreAllMocks());
 beforeEach(() => onChange.mockClear());
 
 describe('LinksEditor', () => {
+  it('shows the object and URL of each link on a line, which opens and closes its form', async () => {
+    render(editor([web, { ...web, objectId: '*' }, { ...web, objectId: 'gone' }]));
+    expect(await screen.findByRole('button', { name: 'gone → /d/web Has a problem' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All objects → /d/web' })).toBeInTheDocument();
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+
+    const line = screen.getByRole('button', { name: 'web → /d/web' });
+    fireEvent.click(line);
+    expect(screen.getByRole('group', { name: 'Data link 1' })).toBeInTheDocument();
+    fireEvent.click(line);
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+  });
+
   it('adds an empty link, and removes one', () => {
     const { rerender } = render(editor([web]));
     fireEvent.click(screen.getByRole('button', { name: 'Add data link' }));
@@ -68,7 +92,7 @@ describe('LinksEditor', () => {
     const changed = [web, { ...web, url: '/d/db' }];
     expect(onChange).toHaveBeenLastCalledWith(changed);
 
-    fireEvent.click(row(1).getByLabelText('New tab'));
+    fireEvent.click(row(1).getByLabelText('Open in new tab'));
     expect(onChange).toHaveBeenLastCalledWith([{ ...web, newTab: true }, changed[1]]);
   });
 
@@ -78,7 +102,7 @@ describe('LinksEditor', () => {
     const url = row(1).getByLabelText('URL');
     fireEvent.change(url, { target: { value: '/d/db' } });
     fireEvent.blur(url);
-    fireEvent.click(row(1).getByLabelText('New tab'));
+    fireEvent.click(row(1).getByLabelText('Open in new tab'));
     expect(onChange).toHaveBeenLastCalledWith([{ ...web, url: '/d/db', newTab: true }]);
   });
 
@@ -104,22 +128,16 @@ describe('LinksEditor', () => {
       return editor(value, source);
     };
 
-    beforeAll(() => {
-      // jsdom has no layout to scroll.
-      Element.prototype.scrollIntoView = jest.fn();
-    });
     afterEach(() => onChange.mockReset());
 
-    it('shows every form up to 20, and a line for each row above that', async () => {
+    it('can be searched, which a shorter list cannot', () => {
       const { rerender } = render(editor(many(20), source));
-      expect(forms()).toHaveLength(20);
-      expect(lines()).toHaveLength(0);
+      expect(lines()).toHaveLength(20);
+      expect(screen.queryByPlaceholderText('Search data links')).not.toBeInTheDocument();
 
       rerender(editor(many(21), source));
-      expect(forms()).toEqual([]);
       expect(lines()).toHaveLength(21);
-      expect(await screen.findByRole('button', { name: 'gone /d/1 Has a problem' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 's21 /d/21' })).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('Search data links')).toBeInTheDocument();
     });
 
     it('finds a row by its URL or its problem, and keeps it open while it is put right', async () => {
@@ -180,7 +198,6 @@ describe('LinksEditor', () => {
     });
 
     it('replaces the list when that is chosen, and closes the open row, as rows can move', () => {
-      Element.prototype.scrollIntoView = jest.fn();
       render(editor(Array.from({ length: 21 }, (_, index) => ({ ...web, objectId: `s${index}` }))));
       fireEvent.click(screen.getByRole('button', { name: /^s5 / }));
       expect(screen.getByRole('group', { name: 'Data link 6' })).toBeInTheDocument();
