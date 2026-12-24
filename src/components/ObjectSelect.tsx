@@ -1,6 +1,6 @@
 import React from 'react';
 import { Combobox } from '@grafana/ui';
-import { ALL_OBJECTS } from '../allObjects';
+import { ALL_OBJECTS, ALL_OBJECTS_NAME } from '../allObjects';
 import { type DiagramObject } from '../mariner/diagramObjects';
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
 
 const ALL_OPTION = {
   value: ALL_OBJECTS,
-  label: 'All objects',
+  label: ALL_OBJECTS_NAME,
   description: 'every object and connection, except areas',
 };
 

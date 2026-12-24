@@ -9,6 +9,7 @@ import { overridesColour, switchStep } from '../mapping/thresholds';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerInstanceState, type MarinerOptions } from '../types';
 import { ObjectSelect } from './ObjectSelect';
+import { RowList } from './RowList';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
 import { useListUpdate } from './useListUpdate';
@@ -28,7 +29,6 @@ export const BindingsEditor = ({
   onChange,
   context: { data, options, instanceState },
 }: Props) => {
-  const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
   const refIds = [...new Set(data.flatMap(({ refId }) => refId ?? []))];
   const warnings = useMemo(
@@ -36,34 +36,44 @@ export const BindingsEditor = ({
     [objects, bindings, data]
   );
 
-  const { update, change, remove } = useListUpdate(bindings, onChange);
-  const add = () =>
-    update((all) => {
+  // A row can have two warnings. Reversed, so that the first is the one that stays.
+  const warningOfRow = new Map(warnings.map((warning) => [warning.row, warning] as const).reverse());
+
+  const { open, setOpen, add, change, remove } = useListUpdate(bindings, onChange);
+  const addBinding = () =>
+    add((all) => {
       const labelName = all.at(-1)?.labelName ?? 'instance';
-      return [...all, { objectId: '', labelName, labelValue: '', refId: '', metric: 'value', aggregation: 'last' }];
+      return { objectId: '', labelName, labelValue: '', refId: '', metric: 'value', aggregation: 'last' };
     });
 
   return (
-    <div className={styles.table}>
-      {bindings.map((binding, index) => (
+    <RowList
+      rowsName="bindings"
+      lines={bindings.map(({ objectId, metric }, index) => ({
+        object: objectId,
+        detail: metric,
+        hasProblem: warningOfRow.has(index),
+      }))}
+      open={open}
+      onOpen={setOpen}
+      renderForm={(index) => (
         <BindingRow
-          key={index}
           number={index + 1}
-          binding={binding}
+          binding={bindings[index]}
           objects={objects ?? []}
           refIds={refIds}
-          warning={warnings.find(({ row }) => row === index)}
+          warning={warningOfRow.get(index)}
           thresholds={options?.thresholdColours ? instanceState?.thresholds?.[index] : undefined}
           onChange={(changes) => change(index, changes)}
           onRemove={() => remove(index)}
         />
-      ))}
-      <div>
-        <Button icon="plus" size="sm" variant="secondary" onClick={add}>
+      )}
+      actions={
+        <Button icon="plus" size="sm" variant="secondary" onClick={addBinding}>
           Add binding
         </Button>
-      </div>
-    </div>
+      }
+    />
   );
 };
 
@@ -209,7 +219,6 @@ const describeWarning = ({ type, binding }: BindingWarning): string => {
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  table: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   row: css({
     position: 'relative',
     display: 'grid',
