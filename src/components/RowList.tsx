@@ -85,10 +85,12 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
             >
               <Icon name={index === open ? 'angle-down' : 'angle-right'} />
               <span className={styles.text}>{object}</span> <span className={styles.detail}>{detail}</span>{' '}
-              {hasProblem && (
+              {hasProblem ? (
                 <span role="img" aria-label="Has a problem" className={styles.problem}>
                   <Icon name="exclamation-triangle" />
                 </span>
+              ) : (
+                <span className={styles.noProblem} />
               )}
             </button>
             {index === open && renderForm(index)}
@@ -123,6 +125,8 @@ const getStyles = (theme: GrafanaTheme2) => {
     }),
     text: css(text),
     detail: css({ ...text, color: theme.colors.text.secondary }),
+    // As wide as the icon, so that the columns line up.
+    noProblem: css({ width: 16 }),
     problem: css({ color: theme.colors.warning.text }),
   };
 };
