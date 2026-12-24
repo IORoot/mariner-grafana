@@ -75,8 +75,7 @@ export const MarinerPanel = ({
     if (!drawn || waiting) {
       return undefined;
     }
-    const ids = diagramObjects(drawn.map).map(({ id }) => id);
-    return mapBindings(ids, bindings, data.series).results;
+    return mapBindings(diagramObjects(drawn.map), bindings, data.series).results;
   }, [drawn, waiting, bindings, data.series]);
   const live = useMemo(
     () =>
@@ -96,7 +95,8 @@ export const MarinerPanel = ({
   useEffect(() => {
     const state: MarinerInstanceState = {
       thresholds: bindings.map(
-        (binding) => results?.find((result) => result.binding === binding)?.field?.config.thresholds ?? thresholds
+        (_, row) =>
+          results?.find((result) => result.row === row && result.field)?.field?.config.thresholds ?? thresholds
       ),
     };
     // Grafana draws the panel again each time it is told something, so only tell it what is new.

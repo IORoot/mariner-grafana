@@ -362,6 +362,14 @@ describe('live values', () => {
     await waitFor(() => expect(sent).toEqual({ web: { cpu: '20%' }, api: { cpu: '50%' } }));
   });
 
+  it('feeds every object from one binding for all of them, but not the areas around them', async () => {
+    const source = 'zone dmz {\n  mysql db\n  server web\n}';
+    const data = done(series('web', 20), series('db', 30), series('dmz', 40));
+    render(panel(source, 400, { bindings: [bind('*')] }, data));
+
+    await waitFor(() => expect(sent).toEqual({ web: { cpu: '20%' }, db: { cpu: '30%' } }));
+  });
+
   it('does not call it missing data while the first query is still running', async () => {
     const loading = { state: LoadingState.Loading, series: [] };
     const { rerender } = render(panel(SOURCE, 400, { bindings }, loading));
@@ -405,6 +413,11 @@ describe('live values', () => {
       const refreshed = done(series('web', 10, upTo(80)), series('db', 10, upTo(95)));
       rerender(within(panel(SOURCE, 400, { bindings: bindings.slice(0, 2) }, refreshed)));
       expect(onInstanceStateChange).toHaveBeenCalledTimes(calls);
+
+      const all = { ...bind('*'), showNoData: true };
+      const onlyDb = done(series('db', 10, upTo(95)));
+      rerender(within(panel(SOURCE, 400, { bindings: [all] }, onlyDb)));
+      expect(onInstanceStateChange).toHaveBeenLastCalledWith({ thresholds: [upTo(95)] });
     });
   });
 });
