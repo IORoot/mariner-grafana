@@ -215,6 +215,12 @@ describe('BindingsEditor', () => {
       expect(screen.getAllByLabelText('Has a problem')).toHaveLength(1);
     });
 
+    it('says "All objects" on the line of such a binding, and finds it by that', () => {
+      render(editor([{ ...web, objectId: '*' }, ...many(20)]));
+      search('all obj');
+      expect(lines()).toEqual(['All objects cpu ']);
+    });
+
     it('opens the form of one row at a time, and closes it', () => {
       render(editor(many(21)));
       fireEvent.click(line(/m3$/));

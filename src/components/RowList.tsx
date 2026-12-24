@@ -2,12 +2,13 @@ import React, { useState, type ReactNode } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2 } from '@grafana/data';
 import { Checkbox, FilterInput, Icon, useStyles2 } from '@grafana/ui';
+import { ALL_OBJECTS, ALL_OBJECTS_NAME } from '../allObjects';
 
 /** Above this many rows a list shows a line for each, in place of its form. */
 const MOST_FORMS = 20;
 
 export interface RowLine {
-  /** The row's object. */
+  /** The id of the row's object, `ALL_OBJECTS`, or '' for none. */
   object: string;
   /** What tells it apart from other rows of the same object. */
   detail: string;
@@ -50,7 +51,7 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
 
   const wanted = search.trim().toLowerCase();
   const shown = lines
-    .map((line, index) => ({ ...line, object: line.object || 'No object', index }))
+    .map((line, index) => ({ ...line, object: nameOf(line.object), index }))
     .filter(
       ({ object, detail, hasProblem, index }) =>
         // The open row stays, or it would vanish while it is being put right.
@@ -98,6 +99,8 @@ const Lines = ({ rowsName, lines, open, onOpen, renderForm }: Omit<Props, 'actio
     </>
   );
 };
+
+const nameOf = (object: string) => (object === ALL_OBJECTS ? ALL_OBJECTS_NAME : object || 'No object');
 
 // Not made inside the component, because React calls a new function again on every render.
 const scrollIntoView = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' });
