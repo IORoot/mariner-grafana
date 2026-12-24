@@ -72,7 +72,7 @@ function readCsv(text: string, knownColumns: readonly string[]): Table | { probl
   const rows = others.map(({ line, cells }): TableRow => ({
     place: `Line ${line}`,
     values: new Map(names.map((name, index) => [name, cells[index]])),
-    fault: cells.slice(names.length).every(isEmpty) ? undefined : 'more values than columns',
+    fault: cells.every((cell, index) => names[index] || isEmpty(cell)) ? undefined : 'more values than columns',
   }));
   return { isJson: false, columns: header.cells.map((name) => name.trim()).filter(Boolean), rows };
 }

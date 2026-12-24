@@ -155,6 +155,13 @@ describe('planImport', () => {
     });
   });
 
+  it('takes a value under a column without a name for a fault', () => {
+    expect(plan('object,metric,\nweb,a,b\ndb,cpu,\n')).toMatchObject({
+      list: [made('db', { metric: 'cpu' })],
+      faulty: ['Line 2: more values than columns'],
+    });
+  });
+
   it('uses the last of two rows for the same binding, and says so', () => {
     expect(plan('object,query\nweb,A\nweb,B')).toMatchObject({
       list: [made('web', { refId: 'B' })],
