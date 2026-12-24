@@ -116,8 +116,8 @@ describe('MarinerPanel', () => {
   });
 
   it('draws in the renderer chosen in its options, and in its own again when that is cleared', async () => {
-    const { rerender } = render(panel('server web', 400, { renderer: 'sketch' }));
-    await waitFor(() => expect(diagramText()).toBe('drawn: server web in sketch'));
+    const { rerender } = render(panel('server web', 400, { renderer: 'minimal' }));
+    await waitFor(() => expect(diagramText()).toBe('drawn: server web in minimal'));
 
     rerender(panel('server web'));
     await waitFor(() => expect(diagramText()).toBe('drawn: server web'));
@@ -278,7 +278,7 @@ describe('the camera toolbar', () => {
 
     act(() => drag(moved));
     camera = undefined;
-    rerender(themed('light', 'sketch'));
+    rerender(themed('light', 'minimal'));
     await drawnTimes(3);
     expect(camera).toEqual(moved);
     expect(screen.getByText('Modified')).toBeInTheDocument();

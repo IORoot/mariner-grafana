@@ -100,7 +100,8 @@ beforeEach(() => {
           return settle();
         };
         drawings.push({
-          source,
+          // The panel gives Mariner text, never a Map.
+          source: source as string,
           renderer: options?.renderer,
           view,
           labels: () =>
@@ -278,17 +279,17 @@ describe('createMarinerMount', () => {
 
   it("draws with the diagram's own renderer unless told another", async () => {
     const mount = createMount();
-    mount.setSource('%%{ renderer: sketch }%%\nserver web');
+    mount.setSource('%%{ renderer: minimal }%%\nserver web');
     const own = await drawing(0);
     expect(own.renderer).toBeUndefined();
     await own.succeed();
 
-    mount.setSource('%%{ renderer: sketch }%%\nserver web', { renderer: 'tech' });
+    mount.setSource('%%{ renderer: minimal }%%\nserver web', { renderer: 'tech' });
     const overridden = await drawing(1);
     expect(overridden.renderer).toBe('tech');
     await overridden.succeed();
 
-    mount.setSource('%%{ renderer: sketch }%%\nserver web');
+    mount.setSource('%%{ renderer: minimal }%%\nserver web');
     expect((await drawing(2)).renderer).toBeUndefined();
   });
 });
@@ -640,7 +641,7 @@ describe('live values', () => {
     await first.succeed();
     expect(first.labels()).toEqual({ web: { cpu: '95%' } });
 
-    mount.setSource(SOURCE, { renderer: 'sketch' });
+    mount.setSource(SOURCE, { renderer: 'minimal' });
     const second = await drawing(1);
     mount.setLive(live({ web: { cpu: '96%' } }, { web: '#00ff00' }));
     await second.succeed();
@@ -789,7 +790,7 @@ describe('clicks', () => {
 
   it('still tells of them on a diagram drawn later', async () => {
     const { mount } = await drawn();
-    mount.setSource('server web', { renderer: 'sketch' });
+    mount.setSource('server web', { renderer: 'minimal' });
     const next = await drawing(1);
     await next.succeed();
     next.click(web);
