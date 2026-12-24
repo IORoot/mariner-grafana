@@ -115,7 +115,7 @@ Below that, **Thresholds** already has a red step at 80. That is what turns a ma
 
 1. Under **Data links**, select **Add data link**.
 2. Set **Object** to `db-1`.
-3. Set **URL** to `/explore`, and tick **New tab**.
+3. Set **URL** to `/explore`, and tick **Open in new tab**.
 
 Clicking the database now opens Grafana's Explore page. In your own dashboards, this could be a detailed dashboard for that machine.
 
