@@ -6,12 +6,12 @@ Every setting and control of the Mariner panel. For how to connect data, see [Us
 
 | Option                | What it does                                                                                                                                                                         | Default           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| **Renderer**          | The style the map is drawn in.                                                                                                                                                       | the diagram's own |
 | **Diagram source**    | The map, in [Mariner's text format](https://ioroot.github.io/mariner-docs/syntax/). It is checked while you type, and drawn when you click outside the box or press Cmd+S or Ctrl+S. | a sample map      |
 | **Bindings**          | Which data feeds which object. See [Binding fields](#binding-fields).                                                                                                                | none              |
 | **Data links**        | What a click on an object opens. See [Data link fields](#data-link-fields).                                                                                                          | none              |
 | **Threshold colours** | Lets thresholds colour the objects. When off, every object keeps its own colour, except that objects without data are still grey.                                                    | on                |
 | **Labels**            | Shows names and live values. The **Hide labels** button on the panel changes the same setting.                                                                                       | on                |
-| **Renderer**          | The style the map is drawn in.                                                                                                                                                       | the diagram's own |
 
 ### Binding fields
 
