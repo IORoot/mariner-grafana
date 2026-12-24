@@ -2,6 +2,8 @@
 
 ## 1.0.1 (Unreleased)
 
+### Changes
+
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
 - Feeds every object and connection from one binding for all objects, with a switch to mark those without data.
@@ -14,7 +16,12 @@
 
 ## 1.0.0 (Unreleased)
 
+The first version: a live map of your infrastructure in a Grafana panel.
+
+### New features
+
 - Draws a Mariner diagram from source in the panel options.
+- Marks mistakes in the source as it is typed, and keeps the last diagram that could be drawn.
 - Adds a panel option to draw the diagram in another of Mariner's renderers.
 - Matches the diagram's background to the Grafana theme.
 - Saves the view you moved to, opens at it, and resets to it.
