@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { LoadingState, type GrafanaTheme2, type PanelProps } from '@grafana/data';
 import { Alert, usePanelContext, useStyles2, useTheme2 } from '@grafana/ui';
+import { ALL_OBJECTS } from '../allObjects';
 import { openLink } from '../links/objectLink';
 import { toLiveState } from '../mapping/liveState';
 import { mapBindings } from '../mapping/mapBindings';
@@ -32,10 +33,23 @@ export const MarinerPanel = ({
   const mount = useRef<MarinerMount | null>(null);
   const [{ drawn, error, modified = false, angle, flipped = false }, setState] = useState<MountState>({});
 
+  const objects = useMemo(() => drawn && diagramObjects(drawn.map), [drawn]);
+  /** The link of each object that has one, be it its own or the one for all objects. */
+  const linked = useMemo(() => {
+    const linkOf = (id: string) => links.find(({ objectId }) => objectId === id);
+    const forAll = linkOf(ALL_OBJECTS);
+    return new Map(
+      objects?.flatMap(({ id, isArea }) => {
+        const link = linkOf(id) ?? (isArea ? undefined : forAll);
+        return link ? [[id, link]] : [];
+      })
+    );
+  }, [objects, links]);
+
   const openLinkOf = (id: string, held: boolean) => {
-    const link = links.find(({ objectId }) => objectId === id);
+    const link = linked.get(id);
     if (link) {
-      openLink({ ...link, newTab: link.newTab || held }, replaceVariables);
+      openLink({ ...link, objectId: id, newTab: link.newTab || held }, replaceVariables);
     }
   };
   // The mount outlives the options, so it goes through this to the latest.
@@ -52,8 +66,8 @@ export const MarinerPanel = ({
   }, []);
 
   useEffect(() => {
-    mount.current?.setClickable(links.map(({ objectId }) => objectId));
-  }, [links]);
+    mount.current?.setClickable([...linked.keys()]);
+  }, [linked]);
 
   // Before the source, so that the diagram opens at the saved camera.
   useEffect(() => {
@@ -72,12 +86,11 @@ export const MarinerPanel = ({
   const waiting = data.state === LoadingState.Loading && data.series.length === 0;
   const { noValue, thresholds } = fieldConfig.defaults;
   const results = useMemo(() => {
-    if (!drawn || waiting) {
+    if (!objects || waiting) {
       return undefined;
     }
-    const ids = diagramObjects(drawn.map).map(({ id }) => id);
-    return mapBindings(ids, bindings, data.series).results;
-  }, [drawn, waiting, bindings, data.series]);
+    return mapBindings(objects, bindings, data.series).results;
+  }, [objects, waiting, bindings, data.series]);
   const live = useMemo(
     () =>
       results &&
@@ -96,7 +109,8 @@ export const MarinerPanel = ({
   useEffect(() => {
     const state: MarinerInstanceState = {
       thresholds: bindings.map(
-        (binding) => results?.find((result) => result.binding === binding)?.field?.config.thresholds ?? thresholds
+        (_, row) =>
+          results?.find((result) => result.row === row && result.field)?.field?.config.thresholds ?? thresholds
       ),
     };
     // Grafana draws the panel again each time it is told something, so only tell it what is new.

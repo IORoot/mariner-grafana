@@ -20,6 +20,18 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
   })
   .setPanelOptions((builder) =>
     builder
+      .addSelect({
+        path: 'renderer',
+        name: 'Renderer',
+        description: 'The style the diagram is drawn in',
+        defaultValue: '',
+        settings: {
+          options: [
+            { value: '', label: "Use the diagram's own" },
+            ...rendererNames().map((name) => ({ value: name, label: name })),
+          ],
+        },
+      })
       .addCustomEditor({
         id: 'source',
         path: 'source',
@@ -40,7 +52,8 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         id: 'links',
         path: 'links',
         name: 'Data links',
-        description: 'What a click on an object opens. A URL can have dashboard variables in it, such as ${name}.',
+        description:
+          'What a click on an object opens. A URL can have dashboard variables in it, such as ${name}, and ${object} for the id of the object.',
         editor: LinksEditor,
         defaultValue: [],
       })
@@ -56,17 +69,5 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         name: 'Labels',
         description: 'Show names and live values on the diagram',
         defaultValue: true,
-      })
-      .addSelect({
-        path: 'renderer',
-        name: 'Renderer',
-        description: 'The style the diagram is drawn in',
-        defaultValue: '',
-        settings: {
-          options: [
-            { value: '', label: "Use the diagram's own" },
-            ...rendererNames().map((name) => ({ value: name, label: name })),
-          ],
-        },
       })
   );

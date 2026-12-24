@@ -4,6 +4,13 @@
 
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
+- Feeds every object and connection from one binding for all objects, with a switch to mark those without data.
+- Opens one data link for all objects, with the id of the clicked one in its URL as `${object}`. A dashboard variable named `object` can no longer be used in a data link.
+- Opens the data link of a connection when its label is clicked, as for an object.
+- Sums up each binding on one line, which opens its form, and puts the fields of a data link side by side.
+- Gives a list of more than 20 bindings or data links one line per row, a search box and a filter for problems.
+- Imports bindings and data links from CSV or JSON, as a file or pasted text, and shows what will change first.
+- Exports bindings and data links as CSV or JSON to import again, with a row for every object if there are none yet.
 
 ## 1.0.0 (Unreleased)
 

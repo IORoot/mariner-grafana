@@ -1,4 +1,5 @@
 import { type DataFrame, type Field, type Labels } from '@grafana/data';
+import { ALL_OBJECTS } from '../allObjects';
 import { type Binding } from './binding';
 import { mapBindings } from './mapBindings';
 
@@ -29,9 +30,12 @@ const binding = (changes: Partial<Binding> = {}): Binding => ({
   metric: 'cpu',
   ...changes,
 });
+const objects = (...ids: string[]) => ids.map((id) => ({ id, isArea: false }));
 /** The number each binding produced, or its state when it has none. */
 const valuesOf = (bindings: Binding[], frames: DataFrame[]) =>
-  mapBindings(['web', 'db', 'db>web'], bindings, frames).results.map((r) => (r.state === 'value' ? r.value : r.state));
+  mapBindings(objects('web', 'db', 'db>web'), bindings, frames).results.map((r) =>
+    r.state === 'value' ? r.value : r.state
+  );
 
 describe('mapBindings', () => {
   it('matches series to objects by the configured label', () => {
@@ -60,7 +64,7 @@ describe('mapBindings', () => {
     const [first, other, again] = [binding(), binding({ metric: 'memory' }), binding({ labelValue: 'db' })];
     const frames = [series({ instance: 'web' }, [[1, 10]])];
 
-    expect(mapBindings(['web'], [first, other, again], frames).warnings).toEqual([
+    expect(mapBindings(objects('web'), [first, other, again], frames).warnings).toEqual([
       { type: 'duplicate-metric', row: 2, binding: again },
       { type: 'no-matching-series', row: 2, binding: again },
     ]);
@@ -92,7 +96,7 @@ describe('mapBindings', () => {
 
     it('returns the field the value came from', () => {
       const fieldFor = (aggregation: Binding['aggregation']) =>
-        mapBindings(['web'], [binding({ aggregation })], frames).results[0]?.field;
+        mapBindings(objects('web'), [binding({ aggregation })], frames).results[0]?.field;
 
       expect(fieldFor('last')).toBe(frames[0].fields[1]);
       expect(fieldFor('max')).toBe(frames[1].fields[1]);
@@ -127,7 +131,7 @@ describe('mapBindings', () => {
     it('gives no value and warns when no series matches', () => {
       const unmatched = binding({ metric: 'mem' });
       const { results, warnings } = mapBindings(
-        ['web', 'db'],
+        objects('web', 'db'),
         [binding({ objectId: 'db' }), unmatched],
         [series({ instance: 'db' }, [[1, 1]])]
       );
@@ -138,19 +142,93 @@ describe('mapBindings', () => {
 
     it('does not warn when a series matches but holds no numbers', () => {
       const empty = series({ instance: 'web' }, [[1, null]]);
-      const { results, warnings } = mapBindings(['web'], [binding()], [empty]);
+      const { results, warnings } = mapBindings(objects('web'), [binding()], [empty]);
 
-      expect(results).toEqual([{ state: 'no-data', binding: binding(), field: empty.fields[1] }]);
+      expect(results).toEqual([{ state: 'no-data', row: 0, binding: binding(), field: empty.fields[1] }]);
       expect(warnings).toEqual([]);
     });
   });
 
   it('ignores a binding to an unknown object, warns, and maps the rest', () => {
     const unknown = binding({ objectId: 'gone', labelValue: 'web' });
-    const { results, warnings } = mapBindings(['web'], [unknown, binding()], [series({ instance: 'web' }, [[1, 3]])]);
+    const { results, warnings } = mapBindings(
+      objects('web'),
+      [unknown, binding()],
+      [series({ instance: 'web' }, [[1, 3]])]
+    );
 
     expect(results).toMatchObject([{ state: 'value', value: 3, binding: { objectId: 'web' } }]);
     expect(warnings).toEqual([{ type: 'unknown-object', row: 0, binding: unknown }]);
+  });
+
+  describe('a binding for all objects', () => {
+    const all = (changes: Partial<Binding> = {}) => binding({ objectId: ALL_OBJECTS, ...changes });
+    const diagram = [...objects('web', 'db', 'db>web'), { id: 'zone', isArea: true }];
+    const frames = ['web', 'db>web', 'zone'].map((instance, i) => series({ instance }, [[1, i + 1]]));
+    const shown = (bindings: Binding[], data = frames) =>
+      mapBindings(diagram, bindings, data).results.map((r) => [
+        r.row,
+        r.binding.objectId,
+        r.state === 'value' ? r.value : r.state,
+      ]);
+
+    it('feeds every object and link that has a series, but no area', () => {
+      expect(shown([all()])).toEqual([
+        [0, 'web', 1],
+        [0, 'db>web', 2],
+      ]);
+      expect(mapBindings(diagram, [all()], frames).warnings).toEqual([]);
+    });
+
+    it('goes by the id of each object, whatever label value was left in the binding', () => {
+      expect(shown([all({ labelValue: 'web' })])).toEqual(shown([all()]));
+    });
+
+    it('gives the objects without a series no data when it is told to, still leaving out areas', () => {
+      expect(shown([all({ showNoData: true })])).toEqual([
+        [0, 'web', 1],
+        [0, 'db', 'no-data'],
+        [0, 'db>web', 2],
+      ]);
+    });
+
+    it('gives way to a binding for one object with the same metric, in either order, even one without data', () => {
+      const [web, memory] = [binding({ labelValue: 'zone' }), all({ metric: 'memory' })];
+
+      expect(shown([all(), web, memory])).toEqual([
+        [0, 'db>web', 2],
+        [1, 'web', 3],
+        [2, 'web', 1],
+        [2, 'db>web', 2],
+      ]);
+      expect(shown([binding({ labelValue: 'gone' }), all()])).toEqual([
+        [0, 'web', 'no-data'],
+        [1, 'db>web', 2],
+      ]);
+    });
+
+    it('gives way to a later one with the same metric, even where that has no series', () => {
+      const other = series({ host: 'web' }, [[1, 9]]);
+      expect(shown([all(), all({ labelName: 'host' })], [...frames, other])).toEqual([[1, 'web', 9]]);
+    });
+
+    it('warns when no object has a series, and when another has its metric', () => {
+      const other = [series({ instance: 'zone' }, [[1, 1]])];
+
+      expect(mapBindings(diagram, [all({ showNoData: true })], other).warnings).toMatchObject([
+        { type: 'no-matching-series', row: 0 },
+      ]);
+      expect(mapBindings(diagram, [all(), all()], frames).warnings).toMatchObject([
+        { type: 'duplicate-metric', row: 1 },
+      ]);
+    });
+
+    it('does not warn when the objects it matches all have a binding of their own', () => {
+      const { results, warnings } = mapBindings(objects('web'), [binding(), all()], frames);
+
+      expect(results).toHaveLength(1);
+      expect(warnings).toEqual([]);
+    });
   });
 
   describe('tables', () => {
@@ -194,10 +272,23 @@ describe('mapBindings', () => {
       expect(valuesOf([binding(), binding({ aggregation: 'sum' })], [table])).toEqual([5, 12]);
     });
 
+    it('keeps rows apart by a label column that is not among their Loki labels', () => {
+      const table = frame([
+        field('labels', 'other', [{ job: 'a' }, { job: 'a' }]),
+        field('host', 'string', ['web', 'db']),
+        field('Value', 'number', [1, 2]),
+      ]);
+
+      const byHost = binding({ labelName: 'host' });
+      expect(valuesOf([byHost, { ...byHost, objectId: 'db' }], [table])).toEqual([1, 2]);
+    });
+
     it('warns when no row has the label value', () => {
       const table = frame([field('instance', 'string', ['db', null]), field('Value', 'number', [1, 2])]);
 
-      expect(mapBindings(['web'], [binding()], [table]).warnings).toMatchObject([{ type: 'no-matching-series' }]);
+      expect(mapBindings(objects('web'), [binding()], [table]).warnings).toMatchObject([
+        { type: 'no-matching-series' },
+      ]);
     });
   });
 });

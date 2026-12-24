@@ -5,3 +5,10 @@ import './.config/jest-setup';
 // and an open port stops Jest from ever exiting.
 delete global.MessageChannel;
 delete global.MessagePort;
+
+// jsdom has no layout to observe.
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

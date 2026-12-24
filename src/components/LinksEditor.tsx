@@ -1,11 +1,16 @@
-import React, { useId } from 'react';
+import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
+import { ALL_OBJECTS, objectName } from '../allObjects';
+import { linkFormat } from '../import/linkFormat';
 import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
+import { ExportMenu } from './ExportMenu';
+import { ImportButton } from './ImportButton';
 import { ObjectSelect } from './ObjectSelect';
+import { RowList } from './RowList';
 import { TextInput } from './TextInput';
 import { useDiagramObjects } from './useDiagramObjects';
 import { useListUpdate } from './useListUpdate';
@@ -14,53 +19,64 @@ type Props = StandardEditorProps<ObjectLink[], unknown, MarinerOptions>;
 
 /** The data links: what a click on each object opens. */
 export const LinksEditor = ({ value: links = [], onChange, context: { options } }: Props) => {
-  const styles = useStyles2(getStyles);
   const objects = useDiagramObjects(options?.source ?? '');
-  const { update, change, remove } = useListUpdate(links, onChange);
+  const warnings = useMemo(() => (objects ? warningsFor(links, objects) : []), [links, objects]);
+  const { open, setOpen, replace, add, change, remove } = useListUpdate(links, onChange);
 
   return (
-    <div className={styles.table}>
-      {links.map((link, index) => (
+    <RowList
+      rowsName="data links"
+      lines={links.map(({ objectId, url }, index) => ({
+        texts: [objectName(objectId), url],
+        hasProblem: Boolean(warnings[index]),
+      }))}
+      open={open}
+      onOpen={setOpen}
+      renderForm={(index) => (
         <LinkRow
-          key={index}
           number={index + 1}
-          link={link}
+          link={links[index]}
           objects={objects ?? []}
-          warning={objects && warningFor(links, index, objects)}
+          warning={warnings[index]}
           onChange={(changes) => change(index, changes)}
           onRemove={() => remove(index)}
         />
-      ))}
-      <div>
-        <Button
-          icon="plus"
-          size="sm"
-          variant="secondary"
-          onClick={() => update((all) => [...all, { objectId: '', url: '', newTab: false }])}
-        >
-          Add data link
-        </Button>
-      </div>
-    </div>
+      )}
+      actions={
+        <>
+          <Button
+            icon="plus"
+            size="sm"
+            variant="secondary"
+            onClick={() => add(() => ({ objectId: '', url: '', newTab: false }))}
+          >
+            Add data link
+          </Button>
+          <ImportButton format={linkFormat} list={links} objects={objects} onImport={replace} />
+          <ExportMenu format={linkFormat} list={links} objects={objects} />
+        </>
+      }
+    />
   );
 };
 
-/** Why the link at this index can never open. */
-const warningFor = (
-  links: readonly ObjectLink[],
-  index: number,
-  objects: readonly DiagramObject[]
-): string | undefined => {
-  const { objectId } = links[index];
-  if (!objectId) {
-    return 'Choose an object';
-  }
-  if (!objects.some(({ id }) => id === objectId)) {
-    return `"${objectId}" is not in the diagram`;
-  }
-  return links.findIndex((link) => link.objectId === objectId) < index
-    ? `"${objectId}" has a link already, which is the one that opens`
-    : undefined;
+/** Why each link can never open, or undefined for one that can. */
+const warningsFor = (links: readonly ObjectLink[], objects: readonly DiagramObject[]): Array<string | undefined> => {
+  const known = new Set([ALL_OBJECTS, ...objects.map(({ id }) => id)]);
+  const linked = new Set<string>();
+  return links.map(({ objectId }) => {
+    if (!objectId) {
+      return 'Choose an object';
+    }
+    if (!known.has(objectId)) {
+      return `"${objectId}" is not in the diagram`;
+    }
+    if (linked.has(objectId)) {
+      return `${objectId === ALL_OBJECTS ? 'All objects have' : `"${objectId}" has`} a link already, which is the one that opens`;
+    }
+    linked.add(objectId);
+    return undefined;
+  });
 };
 
 interface RowProps {
@@ -78,7 +94,7 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
 
   return (
     <div role="group" aria-label={`Data link ${number}`} className={styles.row}>
-      <Field label="Object" noMargin>
+      <Field label="Object" noMargin className={styles.object}>
         <ObjectSelect
           id={`${id}-object`}
           objects={objects}
@@ -86,7 +102,7 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
           onChange={(objectId) => onChange({ objectId })}
         />
       </Field>
-      <Field label="URL" noMargin>
+      <Field label="URL" noMargin className={styles.url}>
         <TextInput
           id={`${id}-url`}
           value={link.url}
@@ -94,34 +110,34 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
           onCommit={(url) => onChange({ url })}
         />
       </Field>
-      <div>
+      <div className={styles.beside}>
         <Checkbox
-          label="Open in new tab"
+          label="New tab"
           value={link.newTab}
           onChange={({ currentTarget }) => onChange({ newTab: currentTarget.checked })}
         />
+        <IconButton name="trash-alt" tooltip="Remove data link" onClick={onRemove} />
       </div>
       {warning && (
         <div role="status" className={styles.warning}>
           <Icon name="exclamation-triangle" /> {warning}
         </div>
       )}
-      <IconButton name="trash-alt" tooltip="Remove data link" className={styles.remove} onClick={onRemove} />
     </div>
   );
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  table: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   row: css({
-    position: 'relative',
     display: 'flex',
-    flexDirection: 'column',
+    // In a pane too narrow for all of them, the tickbox goes to the next line.
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
     gap: theme.spacing(1),
-    padding: theme.spacing(1),
-    border: `1px solid ${theme.colors.border.weak}`,
-    borderRadius: theme.shape.radius.default,
   }),
-  warning: css({ color: theme.colors.warning.text }),
-  remove: css({ position: 'absolute', top: theme.spacing(1), right: theme.spacing(0.5) }),
+  object: css({ flex: '2 1 80px', minWidth: 0 }),
+  url: css({ flex: '3 1 80px', minWidth: 0 }),
+  // As high as the fields, to be level with them and not with their names.
+  beside: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1), height: theme.spacing(4) }),
+  warning: css({ flexBasis: '100%', color: theme.colors.warning.text }),
 });

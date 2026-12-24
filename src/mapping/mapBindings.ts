@@ -1,20 +1,26 @@
 import { type DataFrame, type Field } from '@grafana/data';
+import { ALL_OBJECTS } from '../allObjects';
+import { type DiagramObject } from '../mariner/diagramObjects';
 import { type Aggregation, type Binding } from './binding';
 
-export type BindingResult =
+export type BindingResult = {
+  /** The binding's position in the list given to `mapBindings`. */
+  row: number;
+  /** The binding, with the object's own id if it is one for all objects. */
+  binding: Binding;
+} & (
   | {
       state: 'value';
-      binding: Binding;
       value: number;
       /** The field the value came from, for its unit, thresholds and display processor. */
       field: Field;
     }
   | {
       state: 'no-data';
-      binding: Binding;
       /** Set when a series matched but held no numbers. */
       field?: Field;
-    };
+    }
+);
 
 export interface BindingWarning {
   type: 'unknown-object' | 'no-matching-series' | 'duplicate-metric';
@@ -24,7 +30,7 @@ export interface BindingWarning {
 }
 
 export interface MappingResult {
-  /** One per binding to a known object, in the order of the bindings. */
+  /** In the order of the bindings: one for each to a known object, and one per object for each to all of them. */
   results: BindingResult[];
   warnings: BindingWarning[];
 }
@@ -42,45 +48,63 @@ interface Series {
   latest?: Sample;
 }
 
-/** Finds the value each binding gives its object. `objectIds` holds the ids of links as well as nodes. */
+/** Finds the value each binding gives its object. `objects` holds the links as well as the nodes. */
 export function mapBindings(
-  objectIds: readonly string[],
+  objects: ReadonlyArray<Pick<DiagramObject, 'id' | 'isArea'>>,
   bindings: readonly Binding[],
   frames: readonly DataFrame[]
 ): MappingResult {
-  const known = new Set(objectIds);
+  const known = new Set(objects.map(({ id }) => id));
+  const nameOf = ({ objectId, metric }: Binding) => JSON.stringify([objectId, metric]);
+  /** The last row with each object and metric, which is the one that counts. */
+  const lastRows = new Map(bindings.map((binding, row) => [nameOf(binding), row]));
   const results: BindingResult[] = [];
   const warnings: BindingWarning[] = [];
   const named = new Set<string>();
+  const seriesFor = seriesLookup(frames);
 
   bindings.forEach((binding, row) => {
-    if (!known.has(binding.objectId)) {
+    const forAll = binding.objectId === ALL_OBJECTS;
+    if (!forAll && !known.has(binding.objectId)) {
       warnings.push({ type: 'unknown-object', row, binding });
       return;
     }
-    const name = JSON.stringify([binding.objectId, binding.metric]);
+    const name = nameOf(binding);
     if (named.has(name)) {
       warnings.push({ type: 'duplicate-metric', row, binding });
     }
     named.add(name);
-    const matches = frames
-      .filter((frame) => !binding.refId || frame.refId === binding.refId)
-      .flatMap((frame) => matchingSeries(frame, binding));
-    if (matches.length === 0) {
+
+    const targets = forAll
+      ? objects.filter(({ isArea }) => !isArea).map(({ id }) => ({ ...binding, objectId: id, labelValue: '' }))
+      : [binding];
+    const isReplaced = lastRows.get(name) !== row;
+    const series = seriesFor(binding);
+    let matched = false;
+    for (const target of targets) {
+      const matches = series.get(target.labelValue || target.objectId) ?? [];
+      matched ||= matches.length > 0;
+      const hidden =
+        forAll && (isReplaced || lastRows.has(nameOf(target)) || (matches.length === 0 && !binding.showNoData));
+      if (!hidden) {
+        results.push({ row, binding: target, ...resultOf(matches, binding.aggregation) });
+      }
+    }
+    if (!matched) {
       warnings.push({ type: 'no-matching-series', row, binding });
-      results.push({ state: 'no-data', binding });
-      return;
     }
-    const samples = matches.flatMap(({ latest }) => latest ?? []);
-    if (samples.length === 0) {
-      results.push({ state: 'no-data', binding, field: matches[0].field });
-      return;
-    }
-    const { value, field } = aggregate(samples, binding.aggregation ?? 'last');
-    results.push({ state: 'value', binding, value, field });
   });
 
   return { results, warnings };
+}
+
+function resultOf(matches: readonly Series[], aggregation: Aggregation = 'last') {
+  const samples = matches.flatMap(({ latest }) => latest ?? []);
+  if (samples.length === 0) {
+    return { state: 'no-data', field: matches[0]?.field } as const;
+  }
+  const { value, field } = aggregate(samples, aggregation);
+  return { state: 'value', value, field } as const;
 }
 
 function aggregate(samples: Sample[], aggregation: Aggregation): { value: number; field: Field } {
@@ -100,42 +124,68 @@ function aggregate(samples: Sample[], aggregation: Aggregation): { value: number
 /** On equal times the second wins, so without a time column the last row counts as the latest. */
 const later = (a: Sample, b: Sample): Sample => (b.time >= a.time ? b : a);
 
-function matchingSeries(frame: DataFrame, { labelName, labelValue, objectId }: Binding): Series[] {
-  const wanted = labelValue || objectId;
+type SeriesByLabelValue = Map<string, Series[]>;
+
+/** Gives the series a binding chooses from. Reads the frames only once for each query and label name. */
+function seriesLookup(frames: readonly DataFrame[]): (binding: Binding) => SeriesByLabelValue {
+  const lookups = new Map<string, SeriesByLabelValue>();
+  return ({ refId, labelName }) => {
+    const key = JSON.stringify([refId || '', labelName]);
+    let lookup = lookups.get(key);
+    if (!lookup) {
+      lookup = new Map();
+      lookups.set(key, lookup);
+      for (const frame of frames) {
+        if (!refId || frame.refId === refId) {
+          addSeries(lookup, frame, labelName);
+        }
+      }
+    }
+    return lookup;
+  };
+}
+
+function addSeries(lookup: SeriesByLabelValue, frame: DataFrame, labelName: string): void {
   const times = frame.fields.find((field) => typeOf(field) === 'time')?.values;
   const labelColumn = frame.fields.find((field) => field.name === labelName);
   const seriesOfRow = rowGrouping(frame, labelColumn);
   const labelsField = findLabelsField(frame);
-  const rowMatches = (row: number) => {
-    const label = labelColumn?.values[row] ?? labelsField?.values[row]?.[labelName];
-    return label !== undefined && label !== null && String(label) === wanted;
+  const add = (labelValue: string, field: Field): Series => {
+    const series: Series = { field };
+    const others = lookup.get(labelValue);
+    if (others) {
+      others.push(series);
+    } else {
+      lookup.set(labelValue, [series]);
+    }
+    return series;
   };
 
-  return frame.fields
-    .filter((field) => typeOf(field) === 'number' && field !== labelColumn)
-    .flatMap((field) => {
-      const wholeField = field.labels?.[labelName];
-      if (wholeField !== undefined && wholeField !== wanted) {
-        return [];
+  for (const field of frame.fields) {
+    if (typeOf(field) !== 'number' || field === labelColumn) {
+      continue;
+    }
+    const labelOfField = field.labels?.[labelName];
+    const wholeField = labelOfField === undefined ? undefined : add(labelOfField, field);
+    const found = new Map<string, Series>();
+    const seriesAt = (row: number): Series | undefined => {
+      const label = labelColumn?.values[row] ?? labelsField?.values[row]?.[labelName];
+      if (label === undefined || label === null) {
+        return undefined;
       }
-      const found = new Map<string, Series>();
-      if (wholeField !== undefined) {
-        found.set('', { field });
+      const key = JSON.stringify([label, seriesOfRow(row)]);
+      const series = found.get(key) ?? add(String(label), field);
+      found.set(key, series);
+      return series;
+    };
+    field.values.forEach((value: unknown, row) => {
+      const series = wholeField ?? seriesAt(row);
+      if (series && typeof value === 'number' && !Number.isNaN(value)) {
+        const sample = { value, time: times?.[row] ?? -Infinity, field };
+        series.latest = series.latest ? later(series.latest, sample) : sample;
       }
-      field.values.forEach((value: unknown, row) => {
-        if (wholeField === undefined && !rowMatches(row)) {
-          return;
-        }
-        const key = wholeField === undefined ? seriesOfRow(row) : '';
-        const series = found.get(key) ?? { field };
-        found.set(key, series);
-        if (typeof value === 'number' && !Number.isNaN(value)) {
-          const sample = { value, time: times?.[row] ?? -Infinity, field };
-          series.latest = series.latest ? later(series.latest, sample) : sample;
-        }
-      });
-      return [...found.values()];
     });
+  }
 }
 
 /**
