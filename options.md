@@ -48,9 +48,9 @@ A list of more than 20 rows has [a line for each row](./bulk-import.md#find-a-ro
 
 ### Renderers
 
-`standard`, `iso-pixel`, `gameboy`, `iso-lowpoly`, `sketch`, `colour-pencil`, `minimal`, `tech`, `storybook`, `specimen`, `anime`, `clean`, `duotone`, `cobalt`, `scifi`, `biodome`. See [pictures of each](https://ioroot.github.io/mariner-docs/renderers/).
+`standard`, `iso-pixel`, `iso-lowpoly`, `colour-pencil`, `minimal`, `tech`, `storybook`, `anime`, `clean`, `duotone`, `scifi`, `biodome`. See [pictures of each](https://ioroot.github.io/mariner-docs/renderers/).
 
-`iso-pixel` and `gameboy` have a small fixed set of colours, so threshold colours are approximate. `gameboy` has only greens and cannot show red.
+`iso-pixel` has a small fixed set of colours, so threshold colours are approximate.
 
 ## Grafana options
 
