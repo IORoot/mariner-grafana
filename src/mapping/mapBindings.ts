@@ -170,7 +170,7 @@ function addSeries(lookup: SeriesByLabelValue, frame: DataFrame, labelName: stri
       if (label === undefined || label === null) {
         return undefined;
       }
-      const key = seriesOfRow(row);
+      const key = JSON.stringify([label, seriesOfRow(row)]);
       const series = found.get(key) ?? add(String(label), field);
       found.set(key, series);
       return series;

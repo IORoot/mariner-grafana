@@ -267,6 +267,17 @@ describe('mapBindings', () => {
       expect(valuesOf([binding(), binding({ aggregation: 'sum' })], [table])).toEqual([5, 12]);
     });
 
+    it('keeps rows apart by a label column that is not among their Loki labels', () => {
+      const table = frame([
+        field('labels', 'other', [{ job: 'a' }, { job: 'a' }]),
+        field('host', 'string', ['web', 'db']),
+        field('Value', 'number', [1, 2]),
+      ]);
+
+      const byHost = binding({ labelName: 'host' });
+      expect(valuesOf([byHost, { ...byHost, objectId: 'db' }], [table])).toEqual([1, 2]);
+    });
+
     it('warns when no row has the label value', () => {
       const table = frame([field('instance', 'string', ['db', null]), field('Value', 'number', [1, 2])]);
 
