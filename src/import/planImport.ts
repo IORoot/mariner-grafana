@@ -145,4 +145,10 @@ function readRow<T>({ values, fault }: TableRow, columns: ReadonlyArray<Column<T
 }
 
 const sameSetting = <T>(a: Partial<T>, b: Partial<T>, column: Column<T>): boolean =>
-  JSON.stringify(settingOf(a, column)) === JSON.stringify(settingOf(b, column));
+  JSON.stringify(settingOf(a, column), inOrder) === JSON.stringify(settingOf(b, column), inOrder);
+
+/** For `JSON.stringify`. Grafana saves the keys of an object in another order than they were written in. */
+const inOrder = (_: string, value: unknown): unknown =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : value;

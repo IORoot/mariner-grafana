@@ -101,6 +101,14 @@ describe('planImport', () => {
     expect(result.list).toEqual(current);
   });
 
+  it('counts colour switches as unchanged in whatever order Grafana saved what each holds', () => {
+    const current = [made('web', { stepOverrides: [{ on: false, step: 80 }] })];
+    expect(plan(json({ object: 'web', colour_steps: [{ step: 80, on: false }] }), current)).toMatchObject({
+      updated: 0,
+      unchanged: 1,
+    });
+  });
+
   it('replaces the list, but keeps what the file cannot hold on the rows that match', () => {
     const web = made('web', { stepOverrides: [{ step: 80, on: false }] });
     expect(plan('object,query\ndb,\nweb,B', [made('gone'), web], true)).toMatchObject({
