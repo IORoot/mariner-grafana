@@ -10,9 +10,10 @@ import { useEffect, useRef, useState } from 'react';
 export const useListUpdate = <T>(list: T[], onChange: (list: T[]) => void) => {
   const latest = useRef(list);
   const [open, setOpen] = useState<number>();
+  // Only when Grafana gives a new list: opening a row draws the editor again too, and that can be with the old one.
   useEffect(() => {
     latest.current = list;
-  });
+  }, [list]);
   const update = (next: (list: T[]) => T[]) => {
     latest.current = next(latest.current);
     onChange(latest.current);

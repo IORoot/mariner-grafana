@@ -337,4 +337,105 @@ describe('BindingsEditor', () => {
       expect(switches(1)).toEqual([]);
     });
   });
+
+  describe('importing', () => {
+    const openDialog = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+      return within(screen.getByRole('dialog', { name: 'Import bindings' }));
+    };
+    const paste = (text: string) =>
+      fireEvent.change(screen.getByLabelText('Or paste it here'), { target: { value: text } });
+    const apply = () => fireEvent.click(screen.getByRole('button', { name: 'Import rows' }));
+    const mem = expect.objectContaining({ objectId: 'db', metric: 'mem' });
+
+    it('shows what pasted text will change, and changes it only once that is confirmed', async () => {
+      render(editor([web, { ...web, metric: 'disk' }, { ...web, objectId: 'gone' }]));
+      await row(3).findByRole('status');
+      const dialog = openDialog();
+      expect(screen.getByRole('button', { name: 'Import rows' })).toBeDisabled();
+      paste('object,metric,query,owner\nweb,cpu,B,\nweb,disk,,\ndb,mem,,\nlater,mem,,\n,mem,,');
+
+      expect(dialog.getByRole('status')).toHaveTextContent('2 new, 1 updated, 1 unchanged, 0 removed, 1 faulty');
+      expect(dialog.getByText('Line 6: no object')).toBeInTheDocument();
+      expect(dialog.getByText('Line 5: "later" is not in the diagram')).toBeInTheDocument();
+      expect(dialog.getByText('Ignored columns: owner')).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+
+      apply();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith([
+        { ...web, refId: 'B' },
+        { ...web, metric: 'disk' },
+        { ...web, objectId: 'gone' },
+        mem,
+        expect.objectContaining({ objectId: 'later' }),
+      ]);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('replaces the list when that is chosen', () => {
+      render(editor([web]));
+      const dialog = openDialog();
+      paste('object,metric\ndb,mem');
+      expect(dialog.getByLabelText('Update and add')).toBeChecked();
+      fireEvent.click(dialog.getByLabelText('Replace'));
+      expect(dialog.getByRole('status')).toHaveTextContent('1 new, 0 updated, 0 unchanged, 1 removed, 0 faulty');
+
+      apply();
+      expect(onChange).toHaveBeenCalledWith([mem]);
+    });
+
+    it('closes the open row of a long list, as rows can move', () => {
+      Element.prototype.scrollIntoView = jest.fn();
+      render(editor(Array.from({ length: 21 }, (_, index) => ({ ...web, metric: `m${index}` }))));
+      fireEvent.click(screen.getByRole('button', { name: /m5$/ }));
+      expect(row(6).getByLabelText('Metric')).toHaveValue('m5');
+      openDialog();
+      paste('object\ndb');
+      apply();
+
+      expect(screen.queryByRole('group', { name: /^Binding/ })).not.toBeInTheDocument();
+    });
+
+    it('takes a file', async () => {
+      render(editor([web]));
+      openDialog();
+      const file = new File(['[{ "object": "db", "metric": "mem" }]'], 'bindings.json', { type: 'application/json' });
+      fireEvent.change(screen.getByLabelText(/^File/), { target: { files: [file] } });
+
+      expect(await screen.findByText(/^1 new/)).toBeInTheDocument();
+      apply();
+      expect(onChange).toHaveBeenCalledWith([web, mem]);
+    });
+
+    it('changes nothing when it is cancelled', () => {
+      render(editor([web]));
+      openDialog();
+      paste('object\ndb');
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('says why text cannot be imported', () => {
+      render(editor([web]));
+      const dialog = openDialog();
+      paste('object,combine\nweb,median');
+
+      expect(dialog.getByRole('status')).toHaveTextContent('None of the rows can be used');
+      expect(dialog.getByText('Line 2: combine is not last, mean, max or sum')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Import rows' })).toBeDisabled();
+    });
+
+    it('goes by the list as it is now, before Grafana gives back a change', () => {
+      render(editor([web]));
+      fireEvent.click(screen.getByRole('button', { name: 'Add binding' }));
+      openDialog();
+      paste('object,metric\ndb,mem');
+      apply();
+
+      expect(onChange).toHaveBeenLastCalledWith([web, expect.objectContaining({ objectId: '' }), mem]);
+    });
+  });
 });

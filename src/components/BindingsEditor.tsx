@@ -3,11 +3,13 @@ import { css } from '@emotion/css';
 import { ThresholdsMode, type GrafanaTheme2, type StandardEditorProps, type ThresholdsConfig } from '@grafana/data';
 import { Button, Combobox, Field, Icon, IconButton, Switch, useStyles2, useTheme2 } from '@grafana/ui';
 import { ALL_OBJECTS } from '../allObjects';
+import { bindingFormat } from '../import/bindingFormat';
 import { type Aggregation, type Binding, type StepOverride } from '../mapping/binding';
 import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
 import { overridesColour, switchStep } from '../mapping/thresholds';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerInstanceState, type MarinerOptions } from '../types';
+import { ImportButton } from './ImportButton';
 import { ObjectSelect } from './ObjectSelect';
 import { RowList } from './RowList';
 import { TextInput } from './TextInput';
@@ -39,7 +41,7 @@ export const BindingsEditor = ({
   // A row can have two warnings. Reversed, so that the first is the one that stays.
   const warningOfRow = new Map(warnings.map((warning) => [warning.row, warning] as const).reverse());
 
-  const { open, setOpen, add, change, remove } = useListUpdate(bindings, onChange);
+  const { open, setOpen, update, add, change, remove } = useListUpdate(bindings, onChange);
   const addBinding = () =>
     add((all) => {
       const labelName = all.at(-1)?.labelName ?? 'instance';
@@ -69,9 +71,20 @@ export const BindingsEditor = ({
         />
       )}
       actions={
-        <Button icon="plus" size="sm" variant="secondary" onClick={addBinding}>
-          Add binding
-        </Button>
+        <>
+          <Button icon="plus" size="sm" variant="secondary" onClick={addBinding}>
+            Add binding
+          </Button>
+          <ImportButton
+            format={bindingFormat}
+            list={bindings}
+            objects={objects}
+            onImport={(next) => {
+              update(next);
+              setOpen(undefined);
+            }}
+          />
+        </>
       }
     />
   );
