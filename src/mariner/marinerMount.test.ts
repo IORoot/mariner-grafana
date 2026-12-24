@@ -23,6 +23,8 @@ interface Drawing {
   drag: (camera: Camera) => void;
   /** Clicks as the user's mouse does, on an object or on the background, with Cmd or Ctrl held or not. */
   click: (ref: ElementRef | null, held?: boolean) => void;
+  /** Tells of a label that `opens` this diagram, as Mariner does when it is clicked. */
+  open: (name: string) => void;
   /** Rests the mouse on an object, or on the background. */
   hover: (ref: ElementRef | null) => void;
   /** The element Mariner drew into, and the containers it shows collapsed. */
@@ -123,6 +125,7 @@ beforeEach(() => {
             select(ref ? [ref] : []);
             listeners[held ? 'toggle' : 'click']?.(ref);
           },
+          open: (name) => listeners.open?.(name),
           hover: (ref) => listeners.hover?.(ref),
           element,
           collapsed,
@@ -711,6 +714,35 @@ describe('clicks', () => {
     expect(onClick).toHaveBeenLastCalledWith('web', false);
     clickAt(shown, 210, { kind: 'link', id: 'wire' });
     expect(onClick).toHaveBeenLastCalledWith('wire', false);
+    expect(onClick).toHaveBeenCalledTimes(4);
+  });
+
+  it('takes a click, or Enter, on a label that opens a diagram for one on its object or connection', async () => {
+    createMount().setSource(
+      'server web [opens: "Shop"]\nserver db [opens: "Shop"]\n' +
+        'web --> db [id: one, opens: "Wire"]\nweb --> db [id: two, opens: "Same"]\ndb --> web [id: three, opens: "Same"]'
+    );
+    const shown = await drawing(0);
+    await shown.succeed();
+    label(shown, ['web', 'db', 'one', 'two', 'three']);
+    const elements = [...shown.element.querySelectorAll('[data-mariner="label"]')];
+    const press = (index: number, name: string, event: Event) => {
+      elements[index].addEventListener(event.type, () => shown.open(name), { once: true });
+      elements[index].dispatchEvent(event);
+    };
+    const click = (clientY: number, held = false) =>
+      new MouseEvent('click', { bubbles: true, clientX: 50, clientY, metaKey: held });
+
+    press(1, 'Shop', click(110));
+    expect(onClick).toHaveBeenLastCalledWith('db', false);
+    press(0, 'Shop', click(10, true));
+    expect(onClick).toHaveBeenLastCalledWith('web', true);
+    press(1, 'Shop', new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+    expect(onClick).toHaveBeenLastCalledWith('db', false);
+    press(2, 'Wire', click(210));
+    expect(onClick).toHaveBeenLastCalledWith('one', false);
+    // Either of two could be meant, so neither is.
+    press(3, 'Same', click(310));
     expect(onClick).toHaveBeenCalledTimes(4);
   });
 

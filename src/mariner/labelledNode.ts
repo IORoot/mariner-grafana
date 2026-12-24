@@ -9,7 +9,7 @@ export const labelledNode = (
   host: HTMLElement,
   { nodes }: MarinerMap,
   collapsed: readonly string[],
-  { clientX, clientY }: MouseEvent
+  { clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>
 ): string | undefined => {
   const labels = [...host.querySelectorAll('[data-mariner="label"]')];
   const index = labels.findIndex((label) => {
