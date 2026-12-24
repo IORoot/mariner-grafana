@@ -137,9 +137,9 @@ Rows with a mistake are skipped, and the rest are still imported. **Skipped rows
 | `no object` or `no url`                 | Fill in that column.                                                    |
 | `combine is not last, mean, max or sum` | Use one of those four words.                                            |
 | `new_tab is not yes or no`              | Write `yes` or `no`. `true` and `false` also work.                      |
-| `more values than columns`              | A value probably has a comma in it. Put double quotes around the value. |
+| `more values than columns`              | A value probably has a comma in it. Put double quotes around the value. If a column has no name, give it one or delete it. |
 
-With **Replace**, a skipped row does not remove the row it matches in the panel.
+With **Replace**, a skipped row does not remove the row it matches in the panel. If it is not clear which row that is, nothing is removed, and a warning says so.
 
 Rows under **Warnings** need a look, but do not stop the import:
 
@@ -152,4 +152,6 @@ If nothing in the file can be used, the message says why, such as `There is no "
 
 ## Find a row in a long list
 
-A list of more than 20 rows shows one line for each. Select a line to edit it. Use the search box to find an object, or tick **Problems only** to see just the rows with a warning.
+Each binding is one line, and so is each data link once there are more than 20. Select a line to edit it.
+
+A list of more than 20 rows also has a search box and a filter. Use the search box to find an object, or tick **Problems only** to see just the rows with a warning.
