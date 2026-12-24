@@ -56,7 +56,8 @@ export function mapBindings(
 ): MappingResult {
   const known = new Set(objects.map(({ id }) => id));
   const nameOf = ({ objectId, metric }: Binding) => JSON.stringify([objectId, metric]);
-  const allNames = new Set(bindings.map(nameOf));
+  /** The last row with each object and metric, which is the one that counts. */
+  const lastRows = new Map(bindings.map((binding, row) => [nameOf(binding), row]));
   const results: BindingResult[] = [];
   const warnings: BindingWarning[] = [];
   const named = new Set<string>();
@@ -77,12 +78,14 @@ export function mapBindings(
     const targets = forAll
       ? objects.filter(({ isArea }) => !isArea).map(({ id }) => ({ ...binding, objectId: id, labelValue: '' }))
       : [binding];
+    const isReplaced = lastRows.get(name) !== row;
     const series = seriesFor(binding);
     let matched = false;
     for (const target of targets) {
       const matches = series.get(target.labelValue || target.objectId) ?? [];
       matched ||= matches.length > 0;
-      const hidden = forAll && (allNames.has(nameOf(target)) || (matches.length === 0 && !binding.showNoData));
+      const hidden =
+        forAll && (isReplaced || lastRows.has(nameOf(target)) || (matches.length === 0 && !binding.showNoData));
       if (!hidden) {
         results.push({ row, binding: target, ...resultOf(matches, binding.aggregation) });
       }

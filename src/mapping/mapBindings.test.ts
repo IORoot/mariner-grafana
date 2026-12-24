@@ -207,6 +207,11 @@ describe('mapBindings', () => {
       ]);
     });
 
+    it('gives way to a later one with the same metric, even where that has no series', () => {
+      const other = series({ host: 'web' }, [[1, 9]]);
+      expect(shown([all(), all({ labelName: 'host' })], [...frames, other])).toEqual([[1, 'web', 9]]);
+    });
+
     it('warns when no object has a series, and when another has its metric', () => {
       const other = [series({ instance: 'zone' }, [[1, 1]])];
 
