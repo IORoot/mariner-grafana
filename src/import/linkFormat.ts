@@ -14,11 +14,12 @@ export const linkFormat: ListFormat<ObjectLink> = {
 };
 
 function readYesNo(value: unknown): boolean {
+  // Not 1 and 0, because the end of a URL with an unquoted comma could pass for one.
   const written = String(value).trim().toLowerCase();
-  if (['yes', 'true', '1'].includes(written)) {
+  if (['yes', 'true'].includes(written)) {
     return true;
   }
-  if (['no', 'false', '0'].includes(written)) {
+  if (['no', 'false'].includes(written)) {
     return false;
   }
   throw new Error('is not yes or no');

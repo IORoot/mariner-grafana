@@ -17,10 +17,8 @@ describe('planImport for data links', () => {
   it.each([
     ['true', true],
     ['Yes', true],
-    ['1', true],
     ['FALSE', false],
     ['no', false],
-    ['0', false],
     ['', false],
   ])('reads "%s" as new_tab, from CSV and JSON', (written, newTab) => {
     const list = [made('web', '/d/web', newTab)];
@@ -64,5 +62,10 @@ describe('planImport for data links', () => {
   it('updates the first of two links for one object, as that is the one that opens', () => {
     const second = made('web', '/second');
     expect(plan('object,url\nweb,/new', [made('web', '/first'), second]).list).toEqual([made('web', '/new'), second]);
+  });
+
+  it('does not cut a URL short at an unquoted comma', () => {
+    const { faulty } = planImport(linkFormat, 'object,url,new_tab\nweb,/d/x?a=1,0', [], false);
+    expect(faulty).toEqual(['Line 2: new_tab is not yes or no']);
   });
 });
