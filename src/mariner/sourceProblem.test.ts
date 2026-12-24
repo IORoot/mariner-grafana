@@ -2,7 +2,7 @@ import { findSourceProblem, describeProblem } from './sourceProblem';
 
 describe('findSourceProblem', () => {
   it('finds nothing wrong with a diagram Mariner can parse', async () => {
-    expect(await findSourceProblem('%%{ renderer: sketch }%%\nserver web')).toBeUndefined();
+    expect(await findSourceProblem('%%{ renderer: minimal }%%\nserver web')).toBeUndefined();
   });
 
   it('says what and where a mistake is', async () => {
@@ -20,7 +20,7 @@ describe('findSourceProblem', () => {
   });
 
   it('does not mind the renderer in the header when another one is used', async () => {
-    expect(await findSourceProblem('%%{ renderer: nope }%%\nserver web', 'sketch')).toBeUndefined();
+    expect(await findSourceProblem('%%{ renderer: nope }%%\nserver web', 'minimal')).toBeUndefined();
   });
 });
 

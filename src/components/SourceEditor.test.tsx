@@ -93,7 +93,7 @@ describe('SourceEditor', () => {
     await wait(1000);
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
-    rerender(editor(source, 'sketch'));
+    rerender(editor(source, 'minimal'));
     await wait(1000);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
