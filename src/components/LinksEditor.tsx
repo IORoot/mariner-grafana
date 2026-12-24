@@ -2,7 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { type GrafanaTheme2, type StandardEditorProps } from '@grafana/data';
 import { Button, Checkbox, Field, Icon, IconButton, useStyles2 } from '@grafana/ui';
-import { ALL_OBJECTS } from '../allObjects';
+import { ALL_OBJECTS, objectName } from '../allObjects';
 import { linkFormat } from '../import/linkFormat';
 import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
@@ -27,8 +27,7 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
     <RowList
       rowsName="data links"
       lines={links.map(({ objectId, url }, index) => ({
-        object: objectId,
-        detail: url,
+        texts: [objectName(objectId), url],
         hasProblem: Boolean(warnings[index]),
       }))}
       open={open}
@@ -95,7 +94,7 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
 
   return (
     <div role="group" aria-label={`Data link ${number}`} className={styles.row}>
-      <Field label="Object" noMargin>
+      <Field label="Object" noMargin className={styles.object}>
         <ObjectSelect
           id={`${id}-object`}
           objects={objects}
@@ -103,7 +102,7 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
           onChange={(objectId) => onChange({ objectId })}
         />
       </Field>
-      <Field label="URL" noMargin>
+      <Field label="URL" noMargin className={styles.url}>
         <TextInput
           id={`${id}-url`}
           value={link.url}
@@ -111,33 +110,34 @@ const LinkRow = ({ number, link, objects, warning, onChange, onRemove }: RowProp
           onCommit={(url) => onChange({ url })}
         />
       </Field>
-      <div>
+      <div className={styles.beside}>
         <Checkbox
-          label="Open in new tab"
+          label="New tab"
           value={link.newTab}
           onChange={({ currentTarget }) => onChange({ newTab: currentTarget.checked })}
         />
+        <IconButton name="trash-alt" tooltip="Remove data link" onClick={onRemove} />
       </div>
       {warning && (
         <div role="status" className={styles.warning}>
           <Icon name="exclamation-triangle" /> {warning}
         </div>
       )}
-      <IconButton name="trash-alt" tooltip="Remove data link" className={styles.remove} onClick={onRemove} />
     </div>
   );
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
   row: css({
-    position: 'relative',
     display: 'flex',
-    flexDirection: 'column',
+    // In a pane too narrow for all of them, the tickbox goes to the next line.
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
     gap: theme.spacing(1),
-    padding: theme.spacing(1),
-    border: `1px solid ${theme.colors.border.weak}`,
-    borderRadius: theme.shape.radius.default,
   }),
-  warning: css({ color: theme.colors.warning.text }),
-  remove: css({ position: 'absolute', top: theme.spacing(1), right: theme.spacing(0.5) }),
+  object: css({ flex: '2 1 80px', minWidth: 0 }),
+  url: css({ flex: '3 1 80px', minWidth: 0 }),
+  // As high as the fields, to be level with them and not with their names.
+  beside: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1), height: theme.spacing(4) }),
+  warning: css({ flexBasis: '100%', color: theme.colors.warning.text }),
 });

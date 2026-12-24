@@ -68,7 +68,7 @@ describe('LinksEditor', () => {
     const changed = [web, { ...web, url: '/d/db' }];
     expect(onChange).toHaveBeenLastCalledWith(changed);
 
-    fireEvent.click(row(1).getByLabelText('Open in new tab'));
+    fireEvent.click(row(1).getByLabelText('New tab'));
     expect(onChange).toHaveBeenLastCalledWith([{ ...web, newTab: true }, changed[1]]);
   });
 
@@ -78,7 +78,7 @@ describe('LinksEditor', () => {
     const url = row(1).getByLabelText('URL');
     fireEvent.change(url, { target: { value: '/d/db' } });
     fireEvent.blur(url);
-    fireEvent.click(row(1).getByLabelText('Open in new tab'));
+    fireEvent.click(row(1).getByLabelText('New tab'));
     expect(onChange).toHaveBeenLastCalledWith([{ ...web, url: '/d/db', newTab: true }]);
   });
 

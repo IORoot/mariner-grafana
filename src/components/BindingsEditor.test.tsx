@@ -28,7 +28,16 @@ const editor = (
   const props = { value, onChange, context: { data, options: { source, thresholdColours }, instanceState } };
   return <BindingsEditor {...(props as unknown as StandardEditorProps<Binding[], unknown, MarinerOptions>)} />;
 };
-const row = (number: number) => within(screen.getByRole('group', { name: `Binding ${number}` }));
+const buttons = () =>
+  screen.queryAllByRole('button').filter((button) => button.matches('[aria-expanded]:not([aria-haspopup])'));
+/** The form of a row, which this opens if it is closed. */
+const row = (number: number) => {
+  const name = `Binding ${number}`;
+  if (!screen.queryByRole('group', { name })) {
+    fireEvent.click(buttons()[number - 1]);
+  }
+  return within(screen.getByRole('group', { name }));
+};
 const optionsOf = async (combobox: HTMLElement) => {
   fireEvent.click(combobox);
   return (await screen.findAllByRole('option')).map((option) => option.textContent);
@@ -37,6 +46,7 @@ const optionsOf = async (combobox: HTMLElement) => {
 beforeAll(() => {
   // The dropdown only makes the options that fit, and jsdom has no layout.
   jest.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  Element.prototype.scrollIntoView = jest.fn();
 });
 afterAll(() => jest.restoreAllMocks());
 beforeEach(() => onChange.mockClear());
@@ -68,6 +78,19 @@ describe('BindingsEditor', () => {
     rerender(editor(added));
     fireEvent.click(row(1).getByRole('button', { name: 'Remove binding' }));
     expect(onChange).toHaveBeenLastCalledWith([added[1]]);
+  });
+
+  it('sums each binding up on a line, which opens its form', async () => {
+    render(editor([web, { ...web, labelValue: '10.0.0.5:9100' }, { ...web, objectId: '' }]));
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'No object:cpu > instance: Has a problem' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'web:cpu > instance:web' })).toBeInTheDocument();
+
+    const line = screen.getByRole('button', { name: /^web:cpu > instance:10.0.0.5:9100/ });
+    fireEvent.click(line);
+    expect(screen.getByRole('group', { name: 'Binding 2' })).toBeInTheDocument();
+    fireEvent.click(line);
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
   });
 
   it('warns when two rows give one object the same metric name', async () => {
@@ -202,34 +225,33 @@ describe('BindingsEditor', () => {
     beforeEach(() => scrolled.mockClear());
     afterEach(() => onChange.mockReset());
 
-    it('shows every form up to 20, and a line for each row above that', async () => {
+    it('can be searched, and a shorter list cannot', async () => {
       const { rerender } = render(editor(many(20)));
-      expect(forms()).toHaveLength(20);
-      expect(lines()).toEqual([]);
+      expect(lines()).toHaveLength(20);
       expect(screen.queryByPlaceholderText('Search bindings')).not.toBeInTheDocument();
 
       rerender(editor(many(21)));
-      expect(forms()).toEqual([]);
       expect(lines()).toHaveLength(21);
-      expect(line(/^web m21$/)).toBeInTheDocument();
-      expect(await screen.findByRole('button', { name: /^gone m7 Has a problem$/ })).toBeInTheDocument();
-      expect(screen.getAllByLabelText('Has a problem')).toHaveLength(1);
+      search('m21');
+      expect(lines()).toEqual(['web:m21 > instance:web ']);
+      rerender(editor(many(20)));
+      expect(lines()).toHaveLength(20);
     });
 
     it('says "All objects" on the line of such a binding, and finds it by that', () => {
       render(editor([{ ...web, objectId: '*' }, ...many(20)]));
       search('all obj');
-      expect(lines()).toEqual(['All objects cpu ']);
+      expect(lines()).toEqual(['All objects:cpu > instance:its id ']);
     });
 
     it('opens the form of one row at a time, and closes it', () => {
       render(editor(many(21)));
-      fireEvent.click(line(/m3$/));
+      fireEvent.click(line(/:m3 /));
       expect(forms()).toEqual(['Binding 3']);
-      fireEvent.click(line(/m5$/));
+      fireEvent.click(line(/:m5 /));
       expect(forms()).toEqual(['Binding 5']);
-      expect(line(/m5$/)).toHaveAttribute('aria-expanded', 'true');
-      fireEvent.click(line(/m5$/));
+      expect(line(/:m5 /)).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(line(/:m5 /));
       expect(forms()).toEqual([]);
     });
 
@@ -243,7 +265,7 @@ describe('BindingsEditor', () => {
       search('nothing');
       expect(screen.getByText('No rows match')).toBeInTheDocument();
       search('');
-      fireEvent.click(line(/m3$/));
+      fireEvent.click(line(/:m3 /));
       fireEvent.click(screen.getByLabelText('Problems only'));
       expect(lines()).toHaveLength(1);
       expect(forms()).toEqual(['Binding 3']);
@@ -272,12 +294,12 @@ describe('BindingsEditor', () => {
         return made;
       });
       render(<Held initial={many(21)} />);
-      fireEvent.click(line(/m3$/));
+      fireEvent.click(line(/:m3 /));
       scrolled.mockClear();
       grow.forEach((tell) => tell());
-      expect(scrolled).toHaveBeenLastCalledWith(expect.stringMatching(/^web m3/));
+      expect(scrolled).toHaveBeenLastCalledWith(expect.stringMatching(/^web:m3 /));
 
-      fireEvent.click(line(/m3$/));
+      fireEvent.click(line(/:m3 /));
       scrolled.mockClear();
       grow.forEach((tell) => tell());
       expect(scrolled).not.toHaveBeenCalled();
@@ -286,7 +308,7 @@ describe('BindingsEditor', () => {
 
     it('opens no other row when the open one is removed', () => {
       render(<Held initial={many(23)} />);
-      fireEvent.click(line(/m3$/));
+      fireEvent.click(line(/:m3 /));
       fireEvent.click(screen.getByRole('button', { name: 'Remove binding' }));
       expect(forms()).toEqual([]);
       expect(lines()).toHaveLength(22);
@@ -412,7 +434,7 @@ describe('BindingsEditor', () => {
     it('closes the open row of a long list, as rows can move', () => {
       Element.prototype.scrollIntoView = jest.fn();
       render(editor(Array.from({ length: 21 }, (_, index) => ({ ...web, metric: `m${index}` }))));
-      fireEvent.click(screen.getByRole('button', { name: /m5$/ }));
+      fireEvent.click(screen.getByRole('button', { name: /:m5 / }));
       expect(row(6).getByLabelText('Metric')).toHaveValue('m5');
       openDialog();
       paste('object\ndb');

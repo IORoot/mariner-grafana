@@ -2,7 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { ThresholdsMode, type GrafanaTheme2, type StandardEditorProps, type ThresholdsConfig } from '@grafana/data';
 import { Button, Combobox, Field, Icon, IconButton, Switch, useStyles2, useTheme2 } from '@grafana/ui';
-import { ALL_OBJECTS } from '../allObjects';
+import { ALL_OBJECTS, objectName } from '../allObjects';
 import { bindingFormat } from '../import/bindingFormat';
 import { type Aggregation, type Binding, type StepOverride } from '../mapping/binding';
 import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
@@ -52,9 +52,9 @@ export const BindingsEditor = ({
   return (
     <RowList
       rowsName="bindings"
-      lines={bindings.map(({ objectId, metric }, index) => ({
-        object: objectId,
-        detail: metric,
+      alwaysLines
+      lines={bindings.map((binding, index) => ({
+        texts: [summaryOf(binding)],
         hasProblem: warningOfRow.has(index),
       }))}
       open={open}
@@ -82,6 +82,12 @@ export const BindingsEditor = ({
       }
     />
   );
+};
+
+/** A binding on one line: what it feeds, and the label of the series that do. */
+const summaryOf = ({ objectId, metric, labelName, labelValue }: Binding): string => {
+  const value = objectId === ALL_OBJECTS ? 'its id' : labelValue || objectId;
+  return `${objectName(objectId)}:${metric} > ${labelName}:${value}`;
 };
 
 interface RowProps {
