@@ -356,7 +356,9 @@ describe('BindingsEditor', () => {
       expect(screen.getByRole('button', { name: 'Import rows' })).toBeDisabled();
       paste('object,metric,query,owner\nweb,cpu,B,\nweb,disk,,\ndb,mem,,\nlater,mem,,\n,mem,,');
 
-      expect(dialog.getByRole('status')).toHaveTextContent('2 new, 1 updated, 1 unchanged, 0 removed, 1 faulty');
+      expect(dialog.getByRole('status')).toHaveTextContent(
+        '2 new, 1 updated, 1 unchanged, 0 removed, 1 faulty, 1 warning'
+      );
       expect(dialog.getByText('Line 6: no object')).toBeInTheDocument();
       expect(dialog.getByText('Line 5: "later" is not in the diagram')).toBeInTheDocument();
       expect(dialog.getByText('Ignored columns: owner')).toBeInTheDocument();
@@ -379,7 +381,9 @@ describe('BindingsEditor', () => {
       const dialog = openDialog();
       paste('object,metric\ndb,mem');
       expect(dialog.getByLabelText('Update and add')).toBeChecked();
+      expect(dialog.getByText('Rows that are not in the file stay')).toBeInTheDocument();
       fireEvent.click(dialog.getByLabelText('Replace'));
+      expect(dialog.getByText('Rows that are not in the file are removed')).toBeInTheDocument();
       expect(dialog.getByRole('status')).toHaveTextContent('1 new, 0 updated, 0 unchanged, 1 removed, 0 faulty');
 
       apply();

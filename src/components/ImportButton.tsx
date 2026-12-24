@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import { type GrafanaTheme2 } from '@grafana/data';
 import { Button, Field, FileDropzone, Modal, RadioButtonGroup, TextArea, useStyles2 } from '@grafana/ui';
 import { type ListFormat } from '../import/listFormat';
-import { planImport } from '../import/planImport';
+import { planImport, type ImportPlan } from '../import/planImport';
 import { type DiagramObject } from '../mariner/diagramObjects';
 
 interface Props<T> {
@@ -18,8 +18,8 @@ interface Props<T> {
 const FILES = { accept: ['.csv', '.tsv', '.txt', '.json'], multiple: false };
 
 const MODES = [
-  { value: false, label: 'Update and add', description: 'Rows that are not in the file stay' },
-  { value: true, label: 'Replace', description: 'Rows that are not in the file are removed' },
+  { value: false, label: 'Update and add' },
+  { value: true, label: 'Replace' },
 ];
 
 /** Opens a dialog that imports rows into a list. */
@@ -71,12 +71,16 @@ const ImportDialog = <T extends { objectId: string }>({
       <Field label="Or paste it here">
         <TextArea
           id={`${id}-text`}
-          rows={8}
+          rows={5}
           value={text ?? ''}
           onChange={({ currentTarget }) => setText(currentTarget.value)}
         />
       </Field>
-      <Field label="Rows that are there already">
+      {/* Not a description of each option: its tooltip would cover the summary and take the first Escape. */}
+      <Field
+        label="Rows that are there already"
+        description={`Rows that are not in the file ${replace ? 'are removed' : 'stay'}`}
+      >
         <RadioButtonGroup
           aria-label="Rows that are there already"
           options={MODES}
@@ -84,11 +88,7 @@ const ImportDialog = <T extends { objectId: string }>({
           onChange={setReplace}
         />
       </Field>
-      <div role="status">
-        {plan &&
-          (plan.problem ??
-            `${plan.added} new, ${plan.updated} updated, ${plan.unchanged} unchanged, ${plan.removed} removed, ${plan.faulty.length} faulty`)}
-      </div>
+      <div role="status">{plan && (plan.problem ?? summaryOf(plan))}</div>
       {plan && (
         <div className={styles.details}>
           {plan.unknownColumns.length > 0 && <div>Ignored columns: {plan.unknownColumns.join(', ')}</div>}
@@ -108,6 +108,11 @@ const ImportDialog = <T extends { objectId: string }>({
   );
 };
 
+const summaryOf = <T,>({ added, updated, unchanged, removed, faulty, warnings }: ImportPlan<T>): string =>
+  `${added} new, ${updated} updated, ${unchanged} unchanged, ${removed} removed, ${faulty.length} faulty` +
+  // The warnings can be out of sight.
+  (warnings.length > 0 ? `, ${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}` : '');
+
 const Notes = ({ title, notes }: { title: string; notes: readonly string[] }) => {
   const styles = useStyles2(getStyles);
 
@@ -124,6 +129,6 @@ const Notes = ({ title, notes }: { title: string; notes: readonly string[] }) =>
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  details: css({ marginTop: theme.spacing(1), maxHeight: 200, overflowY: 'auto' }),
+  details: css({ marginTop: theme.spacing(1) }),
   notes: css({ paddingLeft: theme.spacing(3), color: theme.colors.warning.text }),
 });
