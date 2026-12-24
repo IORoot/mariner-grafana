@@ -95,7 +95,7 @@ describe('LinksEditor', () => {
     const many = (count: number): ObjectLink[] =>
       Array.from({ length: count }, (_, i) => ({ ...web, objectId: i ? `s${i + 1}` : 'gone', url: `/d/${i + 1}` }));
     const source = `server spare\n${Array.from({ length: 30 }, (_, i) => `server s${i + 1}`).join('\n')}`;
-    const lines = () => screen.queryAllByRole('button', { expanded: false });
+    const lines = () => screen.queryAllByRole('button', { expanded: false, name: /^(?!Export$)/ });
     const forms = () => screen.queryAllByRole('group').map((form) => form.getAttribute('aria-label'));
     /** Holds the list as Grafana does. */
     const Held = ({ initial }: { initial: ObjectLink[] }) => {
@@ -189,6 +189,46 @@ describe('LinksEditor', () => {
 
       expect(onChange).toHaveBeenCalledWith([db]);
       expect(screen.queryByRole('group', { name: 'Data link 6' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('exporting', () => {
+    const createObjectURL = jest.fn((_: Blob) => 'blob:file');
+    const names: string[] = [];
+    const originals = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+
+    beforeAll(() => {
+      // jsdom has neither of these, and does not download.
+      Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+      jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    });
+    afterAll(() => Object.assign(URL, originals));
+
+    const exportAs = async (type: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: type }));
+      const reader = new FileReader();
+      reader.readAsText(createObjectURL.mock.lastCall![0]);
+      await waitFor(() => expect(reader.result).not.toBeNull());
+      return { name: names.at(-1), text: String(reader.result) };
+    };
+
+    it('downloads the list as CSV or JSON', async () => {
+      render(editor([web]));
+      expect(await exportAs('CSV')).toEqual({ name: 'data-links.csv', text: 'object,url,new_tab\nweb,/d/web,false\n' });
+      const { name, text } = await exportAs('JSON');
+      expect(name).toBe('data-links.json');
+      expect(JSON.parse(text)).toEqual([{ object: 'web', url: '/d/web', new_tab: false }]);
+    });
+
+    it('gives an empty list a row for every object, once they are known', async () => {
+      render(editor([]));
+      const button = screen.getByRole('button', { name: 'Export' });
+      expect(button).toBeDisabled();
+      await waitFor(() => expect(button).toBeEnabled());
+      expect((await exportAs('CSV')).text).toBe('object,url,new_tab\nweb,,false\ndb,,false\nweb>db,,false\n');
     });
   });
 });

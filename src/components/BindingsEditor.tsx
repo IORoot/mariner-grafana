@@ -9,6 +9,7 @@ import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
 import { overridesColour, switchStep } from '../mapping/thresholds';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerInstanceState, type MarinerOptions } from '../types';
+import { ExportMenu } from './ExportMenu';
 import { ImportButton } from './ImportButton';
 import { ObjectSelect } from './ObjectSelect';
 import { RowList } from './RowList';
@@ -84,6 +85,7 @@ export const BindingsEditor = ({
               setOpen(undefined);
             }}
           />
+          <ExportMenu format={bindingFormat} list={bindings} objects={objects} />
         </>
       }
     />

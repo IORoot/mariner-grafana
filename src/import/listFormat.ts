@@ -30,3 +30,20 @@ export const readText = (value: unknown): string => {
   }
   return String(value).trim();
 };
+
+/** What a row has for a column, with the default for what it leaves out. */
+export function settingOf<T>(item: Partial<T>, { key, fallback }: Column<T>): unknown {
+  const value = item[key];
+  return (typeof value === 'string' ? value.trim() : value) || fallback;
+}
+
+/** What tells a row from the others. Rows that match have the same key. */
+export const keyOf = <T>({ columns, matchOn }: ListFormat<T>, item: Partial<T>): string =>
+  JSON.stringify(columns.filter(({ key }) => matchOn.includes(key)).map((column) => settingOf(item, column)));
+
+/** Where the row in use is in the list, for each key. */
+export function rowsInUse<T>(format: ListFormat<T>, list: readonly T[]): Map<string, number> {
+  // The last to be set stays in the map.
+  const indexes = list.map((item, index) => [keyOf(format, item), index] as const);
+  return new Map(format.firstCounts ? indexes.reverse() : indexes);
+}

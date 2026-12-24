@@ -179,7 +179,8 @@ describe('BindingsEditor', () => {
   describe('with more than 20 rows', () => {
     const many = (count: number): Binding[] =>
       Array.from({ length: count }, (_, i) => ({ ...web, objectId: i === 6 ? 'gone' : 'web', metric: `m${i + 1}` }));
-    const lines = () => screen.queryAllByRole('button', { expanded: false }).map((line) => line.textContent);
+    const lines = () =>
+      screen.queryAllByRole('button', { expanded: false, name: /^(?!Export$)/ }).map((line) => line.textContent);
     const forms = () => screen.queryAllByRole('group').map((form) => form.getAttribute('aria-label'));
     const line = (name: RegExp) => screen.getByRole('button', { name });
     const search = (text: string) =>
@@ -436,6 +437,62 @@ describe('BindingsEditor', () => {
       apply();
 
       expect(onChange).toHaveBeenLastCalledWith([web, expect.objectContaining({ objectId: '' }), mem]);
+    });
+  });
+
+  describe('exporting', () => {
+    const createObjectURL = jest.fn((_: Blob) => 'blob:file');
+    const names: string[] = [];
+    const originals = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+
+    beforeAll(() => {
+      // jsdom has neither of these, and does not download.
+      Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+      jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    });
+    afterAll(() => Object.assign(URL, originals));
+
+    const exportAs = async (type: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: type }));
+      const reader = new FileReader();
+      reader.readAsText(createObjectURL.mock.lastCall![0]);
+      await waitFor(() => expect(reader.result).not.toBeNull());
+      return { name: names.at(-1), text: String(reader.result) };
+    };
+
+    it('downloads the list as CSV or JSON', async () => {
+      render(editor([web]));
+      expect(await exportAs('CSV')).toEqual({
+        name: 'bindings.csv',
+        text: 'object,metric,label,label_value,query,combine\nweb,cpu,instance,,,last\n',
+      });
+      const { name, text } = await exportAs('JSON');
+      expect(name).toBe('bindings.json');
+      expect(JSON.parse(text)).toEqual([
+        {
+          object: 'web',
+          metric: 'cpu',
+          label: 'instance',
+          label_value: '',
+          query: '',
+          combine: 'last',
+          colour_steps: [],
+          show_no_data: false,
+        },
+      ]);
+    });
+
+    it('gives an empty list a row for every object, once they are known', async () => {
+      render(editor([]));
+      const button = screen.getByRole('button', { name: 'Export' });
+      expect(button).toBeDisabled();
+      await waitFor(() => expect(button).toBeEnabled());
+      expect((await exportAs('CSV')).text).toBe(
+        'object,metric,label,label_value,query,combine\nweb,value,instance,,,last\ndb,value,instance,,,last\nweb>db,value,instance,,,last\n'
+      );
     });
   });
 });

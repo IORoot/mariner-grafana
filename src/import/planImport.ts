@@ -1,6 +1,6 @@
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { ALL_OBJECTS } from '../allObjects';
-import { type Column, type ListFormat } from './listFormat';
+import { keyOf, rowsInUse, settingOf, type Column, type ListFormat } from './listFormat';
 import { isEmpty, normalised, readTable, type Table, type TableRow } from './readTable';
 
 /** What an import does to a list. */
@@ -54,13 +54,11 @@ export function planImport<T extends { objectId: string }>(
     return { ...plan, problem };
   }
 
-  const keyOf = (item: Partial<T>) =>
-    JSON.stringify(columns.filter(({ key }) => format.matchOn.includes(key)).map((column) => settingOf(item, column)));
   const usable = new Map<string, { place: string; item: Partial<T> }>();
   const inFile = new Set<string>();
   for (const row of table.rows) {
     const { item, faults } = readRow(row, columns);
-    const key = keyOf(item);
+    const key = keyOf(format, item);
     inFile.add(key);
     if (faults.length > 0) {
       plan.faulty.push(`${row.place}: ${faults.join(', ')}`);
@@ -84,11 +82,10 @@ export function planImport<T extends { objectId: string }>(
     }
   }
 
-  // Of rows in the list with the same key, only the one in use is updated. The last to be set stays in the map.
-  const indexes = current.map((item, index) => [keyOf(item), index] as const);
-  const indexOfKey = new Map(format.firstCounts ? indexes.reverse() : indexes);
+  // Of rows in the list with the same key, only the one in use is updated.
+  const indexOfKey = rowsInUse(format, current);
   const list = current.map((item, index) => {
-    const key = keyOf(item);
+    const key = keyOf(format, item);
     const changes = indexOfKey.get(key) === index ? usable.get(key)?.item : undefined;
     if (!changes) {
       return item;
@@ -101,7 +98,7 @@ export function planImport<T extends { objectId: string }>(
     return { ...item, ...changes };
   });
   // A faulty row is still in the file, so a mistake in it does not remove the row it is for.
-  const kept = replace ? list.filter((item) => inFile.has(keyOf(item))) : list;
+  const kept = replace ? list.filter((item) => inFile.has(keyOf(format, item))) : list;
   plan.removed = list.length - kept.length;
   const defaults = Object.fromEntries(
     columns.filter(({ jsonOnly }) => !jsonOnly).map(({ key, fallback }) => [key, fallback])
@@ -145,12 +142,6 @@ function readRow<T>({ values, fault }: TableRow, columns: ReadonlyArray<Column<T
     }
   }
   return { item, faults };
-}
-
-/** What a row has for a column, with the default for what it leaves out. */
-function settingOf<T>(item: Partial<T>, { key, fallback }: Column<T>): unknown {
-  const value = item[key];
-  return (typeof value === 'string' ? value.trim() : value) || fallback;
 }
 
 const sameSetting = <T>(a: Partial<T>, b: Partial<T>, column: Column<T>): boolean =>

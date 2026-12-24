@@ -7,6 +7,7 @@ import { linkFormat } from '../import/linkFormat';
 import { type ObjectLink } from '../links/objectLink';
 import { type DiagramObject } from '../mariner/diagramObjects';
 import { type MarinerOptions } from '../types';
+import { ExportMenu } from './ExportMenu';
 import { ImportButton } from './ImportButton';
 import { ObjectSelect } from './ObjectSelect';
 import { RowList } from './RowList';
@@ -61,6 +62,7 @@ export const LinksEditor = ({ value: links = [], onChange, context: { options } 
               setOpen(undefined);
             }}
           />
+          <ExportMenu format={linkFormat} list={links} objects={objects} />
         </>
       }
     />
