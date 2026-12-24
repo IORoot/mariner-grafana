@@ -13,10 +13,15 @@ Open the panel editor and look at the object's binding. The warning under it say
 | Warning                                                   | What to do                                                                                                                                                                                                      |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `No series has instance = "web-1"`                        | No label has exactly that value. Turn on **Table view** above the panel to see the labels you really get. A port is often the reason: `web-1:9100` is not `web-1`. If the query is new, select **Run queries**. |
+| `No series has the id of an object as its instance`       | The binding is for **All objects**, but no id is the same as a label value. Change the ids in the diagram, or [import a binding for each object](./bulk-import.md#import-a-file) with its label value.          |
 | `"web-1" is not in the diagram`                           | The id in the diagram has changed. Choose the object again.                                                                                                                                                     |
 | `"web-1" has a metric "cpu" already, which this replaces` | Give one of the two bindings another **Metric** name.                                                                                                                                                           |
 
 No warning means the series was found but has no numbers in it.
+
+## An object shows no value at all
+
+It has no binding, or only one for **All objects** that finds no series with the object's id. Turn on [**Show "no data"**](./bulk-import.md#one-binding-for-all-objects) to see which objects those are.
 
 ## An object shows the wrong value
 
@@ -46,6 +51,14 @@ A connection without an arrow, `---`, is still. Use `-->`, or add [traffic](http
 - It needs a [data link](./options.md#data-link-fields).
 - A link to the dashboard you are already on seems to do nothing.
 - Links that are not safe to open, such as `javascript:` ones, are ignored.
+
+## An import skips rows
+
+The summary says which rows and why. See [Problem rows](./bulk-import.md#problem-rows).
+
+## There is no Import button
+
+**Import**, **Export** and **All objects** need a build from after 24 December 2026. [Update the plugin](./install.md#update).
 
 ## My saved view is gone
 

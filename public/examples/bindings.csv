@@ -1,0 +1,4 @@
+object,metric,label,label_value,query,combine
+web-1,cpu,instance,,A,last
+web-2,cpu,instance,,A,last
+db-1,cpu,instance,,A,last

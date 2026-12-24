@@ -22,9 +22,11 @@ To show the first on an object called `web`:
 | Label       | `instance`      | the label to look at               |
 | Label value | `10.0.0.5:9100` | what it must be                    |
 
-If your ids are the same as your label values, leave **Label value** empty. `server web-1` then finds `instance="web-1"` with nothing more to fill in.
+If your ids are the same as your label values, leave **Label value** empty. `server web-1` then finds `instance="web-1"` with nothing more to fill in. One binding can then even cover [all objects](./bulk-import.md#try-all-objects-first).
 
 An object can have several bindings, such as `cpu` and `memory`. Give each its own metric name.
+
+For a large map, you can [import the bindings](./bulk-import.md) from a spreadsheet or a script.
 
 ## Prometheus
 
@@ -109,7 +111,7 @@ Thresholds are Grafana's own, under **Thresholds** in the panel options.
 
 ## Missing data
 
-An object turns grey when none of its bindings has a value. Each binding without one shows `no data`. To change that text, set **No value** under **Standard options**.
+An object turns grey when none of its bindings has a value. Each binding without one shows `no data`. A binding for [all objects](./bulk-import.md#one-binding-for-all-objects) does neither, unless you turn on its **Show "no data"** switch. To change that text, set **No value** under **Standard options**.
 
 ## Keep it up to date
 

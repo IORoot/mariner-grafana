@@ -1,0 +1,4 @@
+[
+  { "object": "*", "url": "/dashboards?query=${object}", "new_tab": false },
+  { "object": "db-1", "url": "/explore", "new_tab": true }
+]

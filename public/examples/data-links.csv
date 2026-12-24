@@ -1,0 +1,3 @@
+object,url,new_tab
+*,/dashboards?query=${object},no
+db-1,/explore,yes

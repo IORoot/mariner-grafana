@@ -37,6 +37,7 @@ export default defineConfig({
         text: 'Using the panel',
         items: [
           { text: 'Use live data', link: '/live-data' },
+          { text: 'Bulk import', link: '/bulk-import' },
           { text: 'Panel options', link: '/options' },
           { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
