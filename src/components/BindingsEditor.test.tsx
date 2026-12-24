@@ -44,7 +44,15 @@ beforeEach(() => onChange.mockClear());
 describe('BindingsEditor', () => {
   it('offers the objects in the diagram, and binds the one chosen', async () => {
     render(editor([web]));
-    expect(await optionsOf(row(1).getByLabelText('Object'))).toEqual(['webWeb server', 'dbdatabase', 'web>dblink']);
+    // The objects are there once the source is parsed.
+    fireEvent.click(row(1).getByLabelText('Object'));
+    await screen.findByRole('option', { name: /^db/ });
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'All objectsevery object and connection, except areas',
+      'webWeb server',
+      'dbdatabase',
+      'web>dblink',
+    ]);
 
     fireEvent.click(screen.getByRole('option', { name: /^db/ }));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith([{ ...web, objectId: 'db' }]));
@@ -118,6 +126,42 @@ describe('BindingsEditor', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
   });
 
+  describe('a binding for all objects', () => {
+    const all: Binding = { ...web, objectId: '*' };
+
+    it('is made by choosing "All objects"', async () => {
+      render(editor([web]));
+      await optionsOf(row(1).getByLabelText('Object'));
+      fireEvent.click(screen.getByRole('option', { name: /^All objects/ }));
+
+      await waitFor(() => expect(onChange).toHaveBeenCalledWith([all]));
+    });
+
+    it('has a switch for "no data" in place of the label value', () => {
+      const { rerender } = render(editor([web, all]));
+      expect(row(1).queryByLabelText('Show "no data"')).not.toBeInTheDocument();
+      expect(row(2).queryByLabelText('Label value')).not.toBeInTheDocument();
+      fireEvent.click(row(2).getByLabelText('Show "no data"'));
+      expect(onChange).toHaveBeenLastCalledWith([web, { ...all, showNoData: true }]);
+
+      rerender(editor([web, { ...all, showNoData: true }]));
+      fireEvent.click(row(2).getByLabelText('Show "no data"'));
+      expect(onChange).toHaveBeenLastCalledWith([web, { ...all, showNoData: false }]);
+    });
+
+    it('warns when it matches no object, and when another has the same metric', async () => {
+      render(editor([all, all, { ...all, metric: 'mem', labelName: 'host', refId: 'A' }]));
+
+      expect(await row(2).findByRole('status')).toHaveTextContent(
+        'All objects have a metric "cpu" already, which this replaces'
+      );
+      expect(row(3).getByRole('status')).toHaveTextContent(
+        'No series from query A has the id of an object as its host'
+      );
+      expect(row(1).queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   it('asks for an object on a new row', async () => {
     render(editor([{ ...web, objectId: '' }]));
     expect(await row(1).findByText('Choose an object')).toBeInTheDocument();
@@ -129,7 +173,7 @@ describe('BindingsEditor', () => {
 
     rerender(editor([web], 'nonsense web'));
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
-    expect(await optionsOf(row(1).getByLabelText('Object'))).toHaveLength(3);
+    expect(await optionsOf(row(1).getByLabelText('Object'))).toHaveLength(4);
   });
 
   describe('with more than 20 rows', () => {

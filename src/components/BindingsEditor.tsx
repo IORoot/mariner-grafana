@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { css } from '@emotion/css';
 import { ThresholdsMode, type GrafanaTheme2, type StandardEditorProps, type ThresholdsConfig } from '@grafana/data';
 import { Button, Combobox, Field, Icon, IconButton, Switch, useStyles2, useTheme2 } from '@grafana/ui';
+import { ALL_OBJECTS } from '../allObjects';
 import { type Aggregation, type Binding, type StepOverride } from '../mapping/binding';
 import { mapBindings, type BindingWarning } from '../mapping/mapBindings';
 import { overridesColour, switchStep } from '../mapping/thresholds';
@@ -31,14 +32,7 @@ export const BindingsEditor = ({
   const objects = useDiagramObjects(options?.source ?? '');
   const refIds = [...new Set(data.flatMap(({ refId }) => refId ?? []))];
   const warnings = useMemo(
-    () =>
-      objects
-        ? mapBindings(
-            objects.map(({ id }) => id),
-            bindings,
-            data
-          ).warnings
-        : [],
+    () => (objects ? mapBindings(objects, bindings, data).warnings : []),
     [objects, bindings, data]
   );
 
@@ -114,6 +108,7 @@ const BindingRow = ({
         <ObjectSelect
           id={`${id}-object`}
           objects={objects}
+          offerAll
           value={binding.objectId}
           onChange={(objectId) => change({ objectId })}
         />
@@ -124,14 +119,24 @@ const BindingRow = ({
       <Field label="Label" noMargin>
         <TextInput id={`${id}-label`} value={binding.labelName} onCommit={(labelName) => change({ labelName })} />
       </Field>
-      <Field label="Label value" noMargin>
-        <TextInput
-          id={`${id}-label-value`}
-          value={binding.labelValue}
-          placeholder={binding.objectId}
-          onCommit={(labelValue) => change({ labelValue })}
-        />
-      </Field>
+      {binding.objectId === ALL_OBJECTS ? (
+        <Field label={'Show "no data"'} noMargin>
+          <Switch
+            id={`${id}-no-data`}
+            value={binding.showNoData ?? false}
+            onChange={({ currentTarget }) => change({ showNoData: currentTarget.checked })}
+          />
+        </Field>
+      ) : (
+        <Field label="Label value" noMargin>
+          <TextInput
+            id={`${id}-label-value`}
+            value={binding.labelValue}
+            placeholder={binding.objectId}
+            onCommit={(labelValue) => change({ labelValue })}
+          />
+        </Field>
+      )}
       <Field label="Query" noMargin>
         <Combobox
           id={`${id}-query`}
@@ -203,10 +208,14 @@ const describeWarning = ({ type, binding }: BindingWarning): string => {
   if (type === 'unknown-object') {
     return objectId ? `"${objectId}" is not in the diagram` : 'Choose an object';
   }
+  const forAll = objectId === ALL_OBJECTS;
   if (type === 'duplicate-metric') {
-    return `"${objectId}" has a metric "${metric}" already, which this replaces`;
+    return `${forAll ? 'All objects have' : `"${objectId}" has`} a metric "${metric}" already, which this replaces`;
   }
-  return `No series${refId ? ` from query ${refId}` : ''} has ${labelName} = "${labelValue || objectId}"`;
+  const series = `No series${refId ? ` from query ${refId}` : ''}`;
+  return forAll
+    ? `${series} has the id of an object as its ${labelName}`
+    : `${series} has ${labelName} = "${labelValue || objectId}"`;
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({

@@ -23,12 +23,14 @@ const binding = (objectId: string, metric: string): Binding => ({
 });
 const value = (objectId: string, metric: string, number: number, config: FieldConfig = {}): BindingResult => ({
   state: 'value',
+  row: 0,
   binding: binding(objectId, metric),
   value: number,
   field: fieldWith(config),
 });
 const noData = (objectId: string, metric: string): BindingResult => ({
   state: 'no-data',
+  row: 0,
   binding: binding(objectId, metric),
 });
 
