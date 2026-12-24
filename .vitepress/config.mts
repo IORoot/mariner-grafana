@@ -41,6 +41,7 @@ export default defineConfig({
           { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
       },
+      { text: 'Changelog', items: [{ text: 'What changed', link: '/changelog' }] },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/IORoot/mariner-grafana' }],
   },
