@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (Unreleased)
+
+- Updates Mariner to 0.4.1, which lays large diagrams out much faster.
+- Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
+
 ## 1.0.0 (Unreleased)
 
 - Draws a Mariner diagram from source in the panel options.
