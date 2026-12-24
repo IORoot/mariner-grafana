@@ -6,6 +6,7 @@
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
 - Feeds every object and connection from one binding for all objects, with a switch to mark those without data.
 - Opens one data link for all objects, with the id of the clicked one in its URL as `${object}`.
+- Opens the data link of a connection when its label is clicked, as for an object.
 - Shows a list of more than 20 bindings or data links as one line per row, with a search box and a filter for problems.
 - Imports bindings and data links from CSV or JSON, as a file or pasted text, and shows what will change first.
 - Exports bindings and data links as CSV or JSON to import again, with a row for every object if there are none yet.

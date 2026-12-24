@@ -710,7 +710,7 @@ describe('clicks', () => {
     expect(onClick).toHaveBeenLastCalledWith('web', false);
     clickAt(shown, 110, web);
     expect(onClick).toHaveBeenLastCalledWith('db', false);
-    // Beside the labels, and on a link's label, Mariner's own answer counts.
+    // Beside the labels, and on one that should not be there, Mariner's own answer counts.
     clickAt(shown, 50, web);
     expect(onClick).toHaveBeenLastCalledWith('web', false);
     clickAt(shown, 210, { kind: 'link', id: 'wire' });
@@ -718,10 +718,41 @@ describe('clicks', () => {
     expect(onClick).toHaveBeenCalledTimes(4);
   });
 
+  it("takes a click on a connection's label, which is there for a name or for live values, for one on it", async () => {
+    const mount = createMount();
+    mount.setSource(
+      'server web\nserver db\nweb --> db [id: bare]\nweb --> db : named [id: named]\nweb --> db [id: live]'
+    );
+    const shown = await drawing(0);
+    await shown.succeed();
+    label(shown, ['web', 'db', 'named']);
+    clickAt(shown, 210, web);
+    expect(onClick).toHaveBeenLastCalledWith('named', false);
+
+    mount.setLive({ values: { live: { cpu: '5%' } }, colours: new Map() });
+    shown.element.replaceChildren();
+    label(shown, ['web', 'db', 'named', 'cpu 5%']);
+    clickAt(shown, 210, web);
+    expect(onClick).toHaveBeenLastCalledWith('named', false);
+    clickAt(shown, 310, web);
+    expect(onClick).toHaveBeenLastCalledWith('live', false);
+  });
+
+  it('takes a click where two labels overlap for one on the upper, which is the later', async () => {
+    const { shown } = await drawn();
+    label(shown, ['web', 'db']);
+    shown.element.querySelectorAll('[data-mariner="label"]').forEach((element) => {
+      element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+    });
+    clickAt(shown, 10, null);
+    expect(onClick).toHaveBeenLastCalledWith('db', false);
+  });
+
   it('takes a click, or Enter, on a label that opens a diagram for one on its object or connection', async () => {
     createMount().setSource(
       'server web [opens: "Shop"]\nserver db [opens: "Shop"]\n' +
-        'web --> db [id: one, opens: "Wire"]\nweb --> db [id: two, opens: "Same"]\ndb --> web [id: three, opens: "Same"]'
+        'web --> db : one [id: one, opens: "Wire"]\nweb --> db : two [id: two, opens: "Same"]\n' +
+        'db --> web : three [id: three, opens: "Same"]'
     );
     const shown = await drawing(0);
     await shown.succeed();
@@ -742,9 +773,10 @@ describe('clicks', () => {
     expect(onClick).toHaveBeenLastCalledWith('db', false);
     press(2, 'Wire', click(210));
     expect(onClick).toHaveBeenLastCalledWith('one', false);
-    // Either of two could be meant, so neither is.
     press(3, 'Same', click(310));
-    expect(onClick).toHaveBeenCalledTimes(4);
+    expect(onClick).toHaveBeenLastCalledWith('two', false);
+    press(4, 'Same', click(410));
+    expect(onClick).toHaveBeenLastCalledWith('three', false);
   });
 
   it('takes no notice of a label that Mariner hides', async () => {
@@ -773,10 +805,26 @@ describe('clicks', () => {
     expect(onClick).toHaveBeenLastCalledWith('db', false);
   });
 
+  it("still knows the connections' labels then, as one between two that are hidden has none", async () => {
+    createMount().setSource(
+      'zone outer {\n  server a\n  server b\n}\nserver db\n' +
+        'a --> b : inside [id: inside]\na --> db : out [id: out]\ndb --> db : round [id: round]'
+    );
+    const shown = await drawing(0);
+    await shown.succeed();
+    shown.collapsed.push('outer');
+    label(shown, ['outer', 'db', 'out', 'round']);
+    clickAt(shown, 210, null);
+    expect(onClick).toHaveBeenLastCalledWith('out', false);
+    clickAt(shown, 310, null);
+    expect(onClick).toHaveBeenLastCalledWith('round', false);
+  });
+
   it('shows a hand over what is clickable, and over its label', async () => {
     const { mount, shown } = await drawn();
-    mount.setClickable(['web']);
-    label(shown, ['web', 'db']);
+    mount.setClickable(['web', 'wire']);
+    mount.setLive({ values: { wire: { cpu: '5%' } }, colours: new Map() });
+    label(shown, ['web', 'db', 'cpu 5%']);
     const cursorAt = (clientY: number, ref: ElementRef | null) => {
       shown.hover(ref);
       shown.element.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY }));
@@ -786,6 +834,7 @@ describe('clicks', () => {
     expect(cursorAt(50, null)).toBe('');
     expect(cursorAt(10, null)).toBe('pointer');
     expect(cursorAt(110, web)).toBe('');
+    expect(cursorAt(210, null)).toBe('pointer');
   });
 
   it('still tells of them on a diagram drawn later', async () => {

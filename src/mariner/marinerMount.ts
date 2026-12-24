@@ -25,7 +25,7 @@ import {
   type SavedCamera,
 } from './cameraState';
 import { fitCamera } from './fitCamera';
-import { labelledNode } from './labelledNode';
+import { labelledObject } from './labelledObject';
 import { sameLive, withLive } from './withLive';
 
 /** A diagram that is on screen. */
@@ -218,7 +218,7 @@ export const createMarinerMount = (
       // Mariner highlights what is clicked or boxed in, which means nothing here. This also keeps its panels closed.
       view.on('select', (refs) => refs.length > 0 && view.setSelection(null));
       const labelled = (event: Pick<MouseEvent, 'clientX' | 'clientY'>) =>
-        labelledNode(host, map, view.getViewState().collapsed, event);
+        labelledObject(host, map, live?.values ?? {}, view.getViewState().collapsed, event);
       /** Whose label is being clicked. It is known before Mariner tells of the click. */
       let clickedLabel: string | undefined;
       host.addEventListener('click', (event) => (clickedLabel = labelled(event)), { capture: true });
@@ -230,7 +230,7 @@ export const createMarinerMount = (
       };
       view.on('click', (ref) => clicked(ref, false));
       view.on('toggle', (ref) => clicked(ref, true));
-      // A label that `opens` another diagram keeps its clicks, and Enter, to itself, and only tells the name it opens.
+      // A label that `opens` another diagram keeps its clicks, and Enter, to itself.
       let held = false;
       const pressed = ({ metaKey, ctrlKey }: MouseEvent | KeyboardEvent) => (held = metaKey || ctrlKey);
       host.addEventListener('click', pressed, { capture: true });
@@ -243,11 +243,7 @@ export const createMarinerMount = (
         },
         { capture: true }
       );
-      view.on('open', (name) => {
-        // shortcut: two connections that open the same diagram can't be told apart, until Mariner says whose label it was
-        const [link, another] = map.links.filter(({ look }) => look?.opens === name);
-        clicked(link && !another ? { kind: 'link', id: link.id } : null, held);
-      });
+      view.on('open', () => clicked(null, held));
       let hovered: ElementRef | null = null;
       view.on('hover', (ref) => (hovered = ref));
       host.addEventListener('pointermove', (event) => {
