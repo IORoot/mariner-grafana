@@ -2,6 +2,8 @@
 
 ## 1.0.1 (Unreleased)
 
+Built with Mariner.js 0.5.2.
+
 ### New features
 
 - Feeds every object and connection from one binding for all objects, with a switch to mark those without data.
@@ -21,6 +23,8 @@
 - Shows the panel's version and the Mariner.js version it draws with in its description and its help page, filled in at each build.
 
 ## 1.0.0 (Unreleased)
+
+Built with Mariner.js 0.4.0.
 
 The first version: a live map of your infrastructure in a Grafana panel.
 
