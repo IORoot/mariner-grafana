@@ -17,6 +17,7 @@
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
 - Sums up each binding and data link on one line, which opens its form.
 - Puts the renderer first in the panel options.
+- Set mariner-js to 0.5.0 and add the update workflow.
 
 ## 1.0.0 (Unreleased)
 
