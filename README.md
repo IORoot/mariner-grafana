@@ -33,7 +33,7 @@ This starts Grafana at <http://localhost:3000> with the plugin and some demo ser
 | [Panel options](https://ioroot.github.io/mariner-grafana/options)           | Every setting, button and mouse control                |
 | [Troubleshooting](https://ioroot.github.io/mariner-grafana/troubleshooting) | What to check when something is not right              |
 
-The [documentation site](https://ioroot.github.io/mariner-grafana/) is built from the [`docs`](https://github.com/IORoot/mariner-grafana/tree/docs) branch and is updated separately from the plugin.
+The [documentation site](https://ioroot.github.io/mariner-grafana/) is built from [`site/`](site) and is published from `main`.
 
 The map's text format is Mariner's own. See the [Mariner syntax guide](https://ioroot.github.io/mariner-docs/syntax/).
 
