@@ -1,0 +1,5 @@
+[
+  { "object": "web-1", "metric": "cpu", "label": "instance", "label_value": "", "query": "A", "combine": "last" },
+  { "object": "web-2", "metric": "cpu", "label": "instance", "label_value": "", "query": "A", "combine": "last" },
+  { "object": "db-1", "metric": "cpu", "label": "instance", "label_value": "", "query": "A", "combine": "last" }
+]
