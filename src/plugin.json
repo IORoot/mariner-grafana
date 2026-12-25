@@ -5,7 +5,7 @@
   "id": "ioroot-mariner-panel",
   "info": {
     "keywords": ["panel", "mariner", "diagram", "infrastructure"],
-    "description": "Draws a Mariner infrastructure diagram.",
+    "description": "Draws a Mariner infrastructure diagram with Mariner.js %MARINER_VERSION%. Panel version %VERSION%.",
     "author": {
       "name": "IORoot"
     },
