@@ -12,4 +12,4 @@ A live map of your infrastructure in a Grafana dashboard. You write the map as t
 
 The full documentation is at [github.com/IORoot/mariner-grafana](https://github.com/IORoot/mariner-grafana).
 
-Requires Grafana 12.0.0 or later.
+Requires Grafana 12.0.0 or later. This is version %VERSION% of the panel, drawing with Mariner.js %MARINER_VERSION%.

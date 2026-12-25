@@ -1,0 +1,21 @@
+name: Refresh docs
+
+# The docs show this branch's versions. Pushes made with GITHUB_TOKEN start no workflows, so this follows
+# the workflows that run after a push to main or after a mariner-js update is merged.
+
+on:
+  workflow_run:
+    workflows: [Changelog, Update mariner-js]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start a docs build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref docs
