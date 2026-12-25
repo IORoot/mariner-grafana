@@ -1,6 +1,10 @@
 # Install
 
-This page adds the plugin to a Grafana you run yourself, version 12.0.0 or later. To try it out first, use the [tutorial](./getting-started.md), which brings its own Grafana.
+<script setup>
+import { data as versions } from './versions.data.mts';
+</script>
+
+This page adds the plugin to a Grafana you run yourself, version 12.0.0 or later. The current release is panel version {{ versions.panel }}, which draws with Mariner.js {{ versions.marinerJs }}. To try it out first, use the [tutorial](./getting-started.md), which brings its own Grafana.
 
 The plugin is not signed or in the Grafana catalogue yet. You build it from the code and tell Grafana to allow it. Grafana Cloud does not run unsigned plugins.
 

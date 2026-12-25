@@ -3,6 +3,8 @@ name: Docs
 on:
   push:
     branches: [docs]
+  # Run by the plugin's main branch after a push, so the site shows its new versions.
+  workflow_dispatch:
   pull_request:
     branches: [docs]
 
@@ -35,7 +37,7 @@ jobs:
   publish:
     needs: build
     # Skipped until GitHub Pages is turned on for the repository.
-    if: github.event_name == 'push' && github.event.repository.has_pages
+    if: github.event_name != 'pull_request' && github.event.repository.has_pages
     runs-on: ubuntu-latest
     permissions:
       pages: write
