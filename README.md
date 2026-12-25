@@ -1,5 +1,7 @@
 # Mariner panel for Grafana
 
+![Panel 1.0.1](https://img.shields.io/badge/Panel-1.0.1-555) ![Mariner.js 0.5.2](https://img.shields.io/badge/Mariner.js-0.5.2-2563eb) ![Grafana >=12.0.0](https://img.shields.io/badge/Grafana-%3E%3D12.0.0-f46800) <!-- versions -->
+
 A live map of your infrastructure in a Grafana dashboard. You write the map as text, connect it to the metrics you already have, and each server, database and connection shows its own numbers. An object turns red when its metric crosses a threshold and grey when its data stops.
 
 ![A map of two web servers and a database with live CPU and query rates, above a CPU chart](docs/images/dashboard.png)
