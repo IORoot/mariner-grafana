@@ -2,7 +2,7 @@
 
 ## 1.0.1 (Unreleased)
 
-Built with Mariner.js 0.5.2.
+Built with Mariner.js 0.5.3.
 
 ### New features
 
@@ -15,6 +15,7 @@ Built with Mariner.js 0.5.2.
 
 ### Changes
 
+- Updates Mariner.js to 0.5.3.
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
 - Sums up each binding and data link on one line, which opens its form.
