@@ -15,6 +15,8 @@ Built with Mariner.js 0.5.4.
 
 ### Changes
 
+- Changes the plugin ID to `marinerjs-mariner-panel`. Panels made under the old ID need their type changed in the dashboard JSON.
+- Gives the plugin its own logo, screenshots and links for the Grafana catalogue.
 - Updates Mariner.js to 0.5.4.
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.

@@ -2,19 +2,57 @@
   "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
   "type": "panel",
   "name": "Mariner",
-  "id": "ioroot-mariner-panel",
+  "id": "marinerjs-mariner-panel",
   "info": {
-    "keywords": ["panel", "mariner", "diagram", "infrastructure"],
-    "description": "Draws a Mariner infrastructure diagram with Mariner.js %MARINER_VERSION%. Panel version %VERSION%.",
+    "keywords": [
+      "panel",
+      "mariner",
+      "diagram",
+      "infrastructure",
+      "topology",
+      "isometric"
+    ],
+    "description": "A live isometric map of your infrastructure, written as text and fed by your queries. Panel %VERSION%, Mariner.js %MARINER_VERSION%.",
     "author": {
-      "name": "IORoot"
+      "name": "marinerjs",
+      "url": "https://marinerjs.com"
     },
     "logos": {
       "small": "img/logo.svg",
       "large": "img/logo.svg"
     },
-    "links": [],
-    "screenshots": [],
+    "links": [
+      {
+        "name": "Documentation",
+        "url": "https://ioroot.github.io/mariner-grafana/"
+      },
+      {
+        "name": "Repository",
+        "url": "https://github.com/IORoot/mariner-grafana"
+      },
+      {
+        "name": "Raise issue",
+        "url": "https://github.com/IORoot/mariner-grafana/issues"
+      },
+      {
+        "name": "License",
+        "url": "https://github.com/IORoot/mariner-grafana/blob/main/LICENSE"
+      }
+    ],
+    "screenshots": [
+      {
+        "name": "Live dashboard",
+        "path": "img/screenshots/dashboard.png"
+      },
+      {
+        "name": "Binding a query to an object",
+        "path": "img/screenshots/tutorial-binding.png"
+      },
+      {
+        "name": "Thresholds and missing data",
+        "path": "img/screenshots/tutorial-red-and-grey.png"
+      }
+    ],
     "version": "%VERSION%",
     "updated": "%TODAY%"
   },

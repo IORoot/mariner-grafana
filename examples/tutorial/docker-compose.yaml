@@ -24,9 +24,9 @@ services:
       # No login, for this tutorial only.
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: ioroot-mariner-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: marinerjs-mariner-panel
     volumes:
-      - ../../dist:/var/lib/grafana/plugins/ioroot-mariner-panel:ro
+      - ../../dist:/var/lib/grafana/plugins/marinerjs-mariner-panel:ro
       - ./datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml:ro
       - grafana-data:/var/lib/grafana
     ports:

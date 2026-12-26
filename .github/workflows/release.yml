@@ -1,0 +1,23 @@
+name: Release
+
+# Pushing a tag such as v1.0.1 builds the plugin, attests the build and drafts a GitHub release with the zip.
+# It signs the zip once the GRAFANA_ACCESS_POLICY_TOKEN secret is set, which needs a first review to have passed.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/plugin-actions/build-plugin@build-plugin/v3.0.0
+        with:
+          policy_token: ${{ secrets.GRAFANA_ACCESS_POLICY_TOKEN }}
+          attestation: true

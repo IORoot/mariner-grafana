@@ -1,5 +1,5 @@
 {
-  "name": "ioroot-mariner-panel",
+  "name": "marinerjs-mariner-panel",
   "version": "1.0.1",
   "scripts": {
     "build": "webpack -c ./webpack.config.ts --env production",
@@ -12,7 +12,7 @@
     "e2e": "playwright test",
     "server": "docker compose up --build"
   },
-  "author": "IORoot",
+  "author": "marinerjs",
   "license": "Apache-2.0",
   "devDependencies": {
     "@grafana/eslint-config": "^10.0.2",
@@ -78,5 +78,8 @@
     "react-dom": "18.3.1"
   },
   "packageManager": "npm@11.20.0",
-  "private": true
+  "private": true,
+  "overrides": {
+    "parse5": "^8.1.1"
+  }
 }

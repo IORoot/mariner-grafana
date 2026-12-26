@@ -2,9 +2,9 @@
 
 ## Mariner is not in the list of visualizations
 
-- The plugin's folder must be called `ioroot-mariner-panel`, with `plugin.json` directly inside it.
+- The plugin's folder must be called `marinerjs-mariner-panel`, with `plugin.json` directly inside it.
 - Grafana has to [allow the plugin](./install.md#allow-the-plugin), and needs a restart afterwards.
-- Look for `ioroot-mariner-panel` in Grafana's log. It says why a plugin was not loaded.
+- Look for `marinerjs-mariner-panel` in Grafana's log. It says why a plugin was not loaded.
 
 ## An object shows "no data"
 

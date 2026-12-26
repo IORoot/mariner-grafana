@@ -27,8 +27,8 @@ Mount `dist` as the plugin's folder and allow the plugin:
 
 ```sh
 docker run -d --name grafana -p 3000:3000 \
-  -v "$PWD/dist:/var/lib/grafana/plugins/ioroot-mariner-panel:ro" \
-  -e GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=ioroot-mariner-panel \
+  -v "$PWD/dist:/var/lib/grafana/plugins/marinerjs-mariner-panel:ro" \
+  -e GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=marinerjs-mariner-panel \
   grafana/grafana:12.4.18
 ```
 
@@ -39,18 +39,18 @@ services:
   grafana:
     image: grafana/grafana:12.4.18
     environment:
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: ioroot-mariner-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: marinerjs-mariner-panel
     volumes:
-      - /path/to/mariner-grafana/dist:/var/lib/grafana/plugins/ioroot-mariner-panel:ro
+      - /path/to/mariner-grafana/dist:/var/lib/grafana/plugins/marinerjs-mariner-panel:ro
 ```
 
 ## Grafana on a server
 
-1. Copy the contents of `dist` into a folder called `ioroot-mariner-panel` in Grafana's plugin folder. That is `/var/lib/grafana/plugins` in the Linux packages, or the `plugins` path in `grafana.ini`:
+1. Copy the contents of `dist` into a folder called `marinerjs-mariner-panel` in Grafana's plugin folder. That is `/var/lib/grafana/plugins` in the Linux packages, or the `plugins` path in `grafana.ini`:
 
    ```sh
-   sudo mkdir -p /var/lib/grafana/plugins/ioroot-mariner-panel
-   sudo cp -R dist/. /var/lib/grafana/plugins/ioroot-mariner-panel/
+   sudo mkdir -p /var/lib/grafana/plugins/marinerjs-mariner-panel
+   sudo cp -R dist/. /var/lib/grafana/plugins/marinerjs-mariner-panel/
    ```
 
 2. [Allow the plugin](#allow-the-plugin).
@@ -66,10 +66,10 @@ Grafana does not load unsigned plugins unless you name them. In `grafana.ini`:
 
 ```ini
 [plugins]
-allow_loading_unsigned_plugins = ioroot-mariner-panel
+allow_loading_unsigned_plugins = marinerjs-mariner-panel
 ```
 
-Or set the environment variable `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=ioroot-mariner-panel`. If you already allow other plugins, separate the names with commas.
+Or set the environment variable `GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS=marinerjs-mariner-panel`. If you already allow other plugins, separate the names with commas.
 
 ## Check that it worked
 
