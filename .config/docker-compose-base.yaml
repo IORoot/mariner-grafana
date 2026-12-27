@@ -1,7 +1,7 @@
 services:
   grafana:
     user: root
-    container_name: 'ioroot-mariner-panel'
+    container_name: 'marinerjs-mariner-panel'
 
     build:
       context: .
@@ -14,13 +14,13 @@ services:
     ports:
       - 3000:3000/tcp
     volumes:
-      - ../dist:/var/lib/grafana/plugins/ioroot-mariner-panel
+      - ../dist:/var/lib/grafana/plugins/marinerjs-mariner-panel
       - ../provisioning:/etc/grafana/provisioning
-      - ..:/root/ioroot-mariner-panel
+      - ..:/root/marinerjs-mariner-panel
 
     environment:
       NODE_ENV: development
-      GF_LOG_FILTERS: plugin.ioroot-mariner-panel:debug
+      GF_LOG_FILTERS: plugin.marinerjs-mariner-panel:debug
       GF_LOG_LEVEL: debug
       GF_DATAPROXY_LOGGING: 1
-      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: ioroot-mariner-panel
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: marinerjs-mariner-panel

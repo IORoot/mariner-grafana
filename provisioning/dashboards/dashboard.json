@@ -24,7 +24,7 @@
     {
       "id": 1,
       "title": "Infrastructure",
-      "type": "ioroot-mariner-panel",
+      "type": "marinerjs-mariner-panel",
       "datasource": {
         "type": "grafana-testdata-datasource",
         "uid": "trlxrdZVk"
@@ -58,7 +58,7 @@
             "objectId": "db",
             "labelName": "instance",
             "labelValue": "",
-            "refId": "",
+            "refId": "C",
             "metric": "cpu",
             "aggregation": "last"
           }
@@ -86,6 +86,19 @@
           "refId": "B",
           "scenarioId": "random_walk",
           "labels": "instance=api",
+          "min": 0,
+          "max": 100,
+          "startValue": 50,
+          "spread": 10
+        },
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "C",
+          "scenarioId": "random_walk",
+          "labels": "instance=db",
           "min": 0,
           "max": 100,
           "startValue": 50,

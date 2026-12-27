@@ -10,7 +10,7 @@ const NAMES = {
   'mariner-viewer': 'Viewer',
   'mariner-importer': 'Importer',
   'mariner-poller': 'Poller',
-  'ioroot-mariner-panel': 'Panel',
+  'marinerjs-mariner-panel': 'Panel',
 };
 const name = NAMES[pkg.name];
 const grafana = existsSync('src/plugin.json') && json('src/plugin.json').dependencies.grafanaDependency;
