@@ -1,8 +1,18 @@
 # Changelog
 
-## 1.0.1 (Unreleased)
+## 1.0.2 (2026-12-28)
+
+Draws with Mariner.js 0.8.0, so Platforms can be any depth and have rounded corners.
 
 Built with Mariner.js 0.8.0.
+
+### Changes
+
+- Updates Mariner.js from 0.5.4 to 0.8.0.
+
+## 1.0.1 (2026-12-26)
+
+Built with Mariner.js 0.5.4.
 
 ### New features
 
@@ -15,9 +25,9 @@ Built with Mariner.js 0.8.0.
 
 ### Changes
 
-- Updates Mariner.js to 0.8.0.
 - Changes the plugin ID to `marinerjs-mariner-panel`. Panels made under the old ID need their type changed in the dashboard JSON.
 - Gives the plugin its own logo, screenshots and links for the Grafana catalogue.
+- Updates Mariner.js to 0.5.4.
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
 - Removes the `gameboy`, `sketch`, `cobalt` and `specimen` renderers, as Mariner has. A panel set to one needs another chosen.
 - Sums up each binding and data link on one line, which opens its form.
