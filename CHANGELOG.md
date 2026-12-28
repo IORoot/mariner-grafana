@@ -2,7 +2,7 @@
 
 ## 1.0.1 (Unreleased)
 
-Built with Mariner.js 0.7.1.
+Built with Mariner.js 0.8.0.
 
 ### New features
 
@@ -15,7 +15,7 @@ Built with Mariner.js 0.7.1.
 
 ### Changes
 
-- Updates Mariner.js to 0.7.1.
+- Updates Mariner.js to 0.8.0.
 - Changes the plugin ID to `marinerjs-mariner-panel`. Panels made under the old ID need their type changed in the dashboard JSON.
 - Gives the plugin its own logo, screenshots and links for the Grafana catalogue.
 - Updates Mariner to 0.4.1, which lays large diagrams out much faster.
