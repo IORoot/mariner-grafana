@@ -4,7 +4,7 @@
 
 Adds the licences of bundled packages, the zoom option and the dropped-drawing message.
 
-Built with Mariner.js 0.8.0.
+Built with Mariner.js 0.8.1.
 
 ### New features
 
@@ -14,6 +14,7 @@ Built with Mariner.js 0.8.0.
 ### Changes
 
 - Shows the panel's buttons as icons, with their names on hover, and only while the mouse or keyboard is in the panel.
+- Updates Mariner.js to 0.8.1.
 
 ## 1.0.2 (2026-12-28)
 
