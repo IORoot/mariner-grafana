@@ -24,14 +24,14 @@ export const MarinerPanel = ({
   transparent,
   replaceVariables,
 }: PanelProps<MarinerOptions>) => {
-  const { source, renderer, bindings, links, thresholdColours, showLabels, camera } = options;
+  const { source, renderer, bindings, links, thresholdColours, showLabels, camera, wheelZoom = true } = options;
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
   const { canvas, primary } = theme.colors.background;
   const colour = toHex(transparent ? canvas : primary);
   const diagram = useRef<HTMLDivElement>(null);
   const mount = useRef<MarinerMount | null>(null);
-  const [{ drawn, error, modified = false, angle, flipped = false }, setState] = useState<MountState>({});
+  const [{ drawn, error, modified = false, angle, flipped = false, lost = false }, setState] = useState<MountState>({});
 
   const objects = useMemo(() => drawn && diagramObjects(drawn.map), [drawn]);
   /** The link of each object that has one, be it its own or the one for all objects. */
@@ -68,6 +68,10 @@ export const MarinerPanel = ({
   useEffect(() => {
     mount.current?.setClickable([...linked.keys()]);
   }, [linked]);
+
+  useEffect(() => {
+    mount.current?.setWheelZoom(wheelZoom);
+  }, [wheelZoom]);
 
   // Before the source, so that the diagram opens at the saved camera.
   useEffect(() => {
@@ -155,12 +159,25 @@ export const MarinerPanel = ({
           </Alert>
         </div>
       )}
+      {lost && !error && (
+        <div className={cx(styles.error, styles.overDiagram)}>
+          <Alert severity="warning" title="The browser dropped this diagram's drawing" bottomSpacing={0}>
+            Browsers limit how many WebGL drawings a page can have, so they drop one to make room. Fewer Mariner panels
+            on the dashboard keep them all drawn.
+          </Alert>
+        </div>
+      )}
     </div>
   );
 };
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  panel: css({ position: 'relative', overflow: 'hidden' }),
+  panel: css({
+    position: 'relative',
+    overflow: 'hidden',
+    // The toolbar shows only while the mouse or the keyboard is in the panel. See `PanelToolbar`.
+    '&:hover, &:focus-within': { '[data-toolbar]': { opacity: 1, pointerEvents: 'auto' } },
+  }),
   diagram: css({
     position: 'absolute',
     inset: 0,

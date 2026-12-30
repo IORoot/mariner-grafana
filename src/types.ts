@@ -16,6 +16,8 @@ export interface MarinerOptions {
   thresholdColours: boolean;
   /** Whether the diagram has its labels, which hold the live values too. */
   showLabels: boolean;
+  /** Whether the mouse wheel zooms the diagram. Off, the wheel scrolls the dashboard. Absent in panels saved before it. */
+  wheelZoom?: boolean;
   /** The view to open at. Without one that is the diagram header's, or else the one that fits the panel. */
   camera?: SavedCamera;
 }
