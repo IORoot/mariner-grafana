@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.3 (2026-12-30)
+
+Adds the licences of bundled packages, the zoom option and the dropped-drawing message.
 
 Built with Mariner.js 0.8.0.
 
