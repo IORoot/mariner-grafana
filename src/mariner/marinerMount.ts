@@ -46,6 +46,8 @@ export interface MountState {
   readonly angle?: Angle;
   /** Whether the objects are tipped to face up. */
   readonly flipped?: boolean;
+  /** Whether the browser dropped the drawing, as it does to the oldest when a page has too many WebGL drawings. */
+  readonly lost?: boolean;
 }
 
 /** How to draw a source, apart from what it says itself. */
@@ -74,6 +76,8 @@ export interface MarinerMount {
   setFlipped(flipped: boolean): void;
   /** Undoes the user's own camera moves. */
   resetCamera(): void;
+  /** Whether the mouse wheel zooms. Off, it is left to scroll the page. */
+  setWheelZoom(on: boolean): void;
   /** Where the camera is now, or undefined while nothing is drawn. */
   camera(): Camera | undefined;
   /** Takes everything off the container, including a drawing that is still being made. */
@@ -120,12 +124,26 @@ export const createMarinerMount = (
   let camera: CameraState | undefined;
   /** Kept from one drawing to the next too. */
   let flipped = false;
+  let wheelZoom = true;
   let state: MountState = {};
 
   const publish = (next: MountState) => {
     state = next;
     onChange(state);
   };
+
+  // Mariner zooms on the wheel at its own canvas. Stopping the event above the canvas leaves it to scroll the page.
+  container.addEventListener(
+    'wheel',
+    (event) => {
+      if (!wheelZoom) {
+        event.stopPropagation();
+      }
+    },
+    { capture: true }
+  );
+  // Mariner does not notice the browser drop a drawing, so the panel is told here.
+  container.addEventListener('webglcontextlost', () => publish({ ...state, lost: true }), { capture: true });
 
   const fit = (map: MarinerMap, facing?: Facing): Camera =>
     fitCamera(
@@ -307,6 +325,9 @@ export const createMarinerMount = (
       if (camera) {
         show(atHome(camera.home));
       }
+    },
+    setWheelZoom(on) {
+      wheelZoom = on;
     },
     camera: () => camera && currentCamera(camera),
     dispose() {

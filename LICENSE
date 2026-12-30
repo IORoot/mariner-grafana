@@ -199,3 +199,20 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+Third-party software
+
+The plugin bundles the following software. Each is used under the licence named beside it. Each licence's text is at the address after it.
+
+- elkjs 0.12.2, EPL-2.0 OR GPL-3.0-or-later, https://www.npmjs.com/package/elkjs
+- mariner-js 0.8.0, MIT, https://www.npmjs.com/package/mariner-js
+- three 0.187.0, MIT, https://www.npmjs.com/package/three
+- dompurify 3.5.2, MPL-2.0 OR Apache-2.0, https://www.npmjs.com/package/dompurify
+- markdown-it 15.2.1, MIT, https://www.npmjs.com/package/markdown-it
+- effect 4.2.2, MIT, https://www.npmjs.com/package/effect
+- linkify-it 6.1.2, MIT, https://www.npmjs.com/package/linkify-it
+- mdurl 2.1.0, MIT, https://www.npmjs.com/package/mdurl
+- uc.micro 3.0.0, MIT, https://www.npmjs.com/package/uc.micro
+- punycode.js 2.3.1, MIT, https://www.npmjs.com/package/punycode.js
+- entities 8.1.0, BSD-2-Clause, https://www.npmjs.com/package/entities
+- argparse 3.0.5, PSF-2.0, https://www.npmjs.com/package/argparse

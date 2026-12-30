@@ -70,4 +70,10 @@ export const plugin = new PanelPlugin<MarinerOptions>(MarinerPanel)
         description: 'Show names and live values on the diagram',
         defaultValue: true,
       })
+      .addBooleanSwitch({
+        path: 'wheelZoom',
+        name: 'Zoom with the mouse wheel',
+        description: 'Off, the mouse wheel scrolls the dashboard over the diagram. Dragging still moves the diagram.',
+        defaultValue: true,
+      })
   );

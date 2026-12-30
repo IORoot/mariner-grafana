@@ -847,3 +847,44 @@ describe('clicks', () => {
     expect(next.selected()).toEqual([]);
   });
 });
+
+describe('the mouse wheel', () => {
+  it('reaches the diagram, unless zoom is off', () => {
+    const mount = createMount();
+    const reached = jest.fn();
+    const inside = document.createElement('div');
+    inside.addEventListener('wheel', reached);
+    container.append(inside);
+
+    inside.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    expect(reached).toHaveBeenCalledTimes(1);
+
+    mount.setWheelZoom(false);
+    inside.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    expect(reached).toHaveBeenCalledTimes(1);
+
+    mount.setWheelZoom(true);
+    inside.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    expect(reached).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a drawing the browser drops', () => {
+  it('is said to be dropped, until the diagram is drawn again', async () => {
+    const mount = createMount();
+    mount.setSource('server web');
+    const { succeed, element } = await drawing(0);
+    await succeed();
+    expect(states[states.length - 1].lost).toBeFalsy();
+
+    const canvas = document.createElement('canvas');
+    element.append(canvas);
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    expect(states[states.length - 1].lost).toBe(true);
+
+    mount.setSource('server db');
+    const next = await drawing(1);
+    await next.succeed();
+    expect(states[states.length - 1].lost).toBeFalsy();
+  });
+});

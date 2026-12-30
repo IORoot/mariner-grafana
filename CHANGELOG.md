@@ -1,11 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.0.3 (2026-12-30)
+
+Adds the licences of bundled packages, the zoom option and the dropped-drawing message.
 
 Built with Mariner.js 0.8.1.
 
+### New features
+
+- Adds an option to turn off zooming with the mouse wheel, so that the wheel scrolls the dashboard over a diagram.
+- Says when the browser drops a diagram's drawing, which it does when a page has too many WebGL drawings.
+
 ### Changes
 
+- Shows the panel's buttons as icons, with their names on hover, and only while the mouse or keyboard is in the panel.
 - Updates Mariner.js to 0.8.1.
 
 ## 1.0.2 (2026-12-28)

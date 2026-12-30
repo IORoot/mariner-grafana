@@ -31,6 +31,8 @@ A live map of your infrastructure in a Grafana dashboard. You write the map as t
 
 The panel reads any query result with a number field. A binding picks a series by query, label name and label value. An empty label value means the id of the object.
 
+Pick Instant as the query Type, not Range. With a Range query, a machine that stops reporting still shows its final reading and colour until that reading slides out of the dashboard's time window, so it looks healthy long after it has gone down. An Instant query returns only the newest reading, so a silent object goes grey shortly after its data stops.
+
 ## Network requests
 
 The panel sends no data anywhere. If your diagram source names an image by its web address, your browser loads it from there.
